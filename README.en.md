@@ -4,7 +4,7 @@
 
 A lightweight Windows desktop PDF reader and editor in the spirit of Adobe Acrobat, with a simple, child-friendly interface, full RTL support, and **19 languages**.
 
-`Version 1.2.0` · `Windows 7 / 8 / 10 / 11 (64-bit)` · `19 languages` · `Arabic RTL`
+`Version 1.3.0` · `Windows 7 / 8 / 10 / 11 (64-bit)` · `19 languages` · `Arabic RTL`
 
 ---
 
@@ -32,9 +32,10 @@ Step-by-step: [Install guide](docs/INSTALL.en.md) · [دليل التثبيت ب
 ![Home screen](docs/screenshots/04_home_en.png)
 
 - **Clear home screen**: four large cards (Open, Images to PDF, Merge, User guide) instead of scattered menus.
-- **Smart toolbar**: before a document is open only “Open” and “Guide” appear. Reading tools appear when a document opens, and drawing tools get their own row.
+- **Smart toolbar**: before a document is open only “Open”, “PDF Library” and “Guide” appear. Reading tools appear when a document opens, and drawing tools get their own row.
 - **Drag and drop**: drop a PDF to open it, several images to make a PDF, or several PDFs to merge them.
 - **Recent files** on the home screen and in the File menu, with a clear action.
+- **PDF Library**: add files once, then search by name, sort by name or date added, group them into categories, mark favorites, and switch between grid and list views. Files stay where they are — the library never copies a PDF.
 - **Thumbnails drawn only when needed**, and hidden automatically when the window is narrow.
 - **Built-in user guide** (Guide button or `F1`) with a clickable table of contents.
 - Large icons and hints, non-blocking success messages, and session restore (language, geometry, sidebar).
@@ -43,16 +44,14 @@ Step-by-step: [Install guide](docs/INSTALL.en.md) · [دليل التثبيت ب
 
 ---
 
-## What's new in 1.2.0
+## What's new in 1.3.0
 
-- **The installer now asks for the language first**:
-  1. A setup-language dialog appears first: **English** or **العربية**.
-  2. Then an **Application language** page lists all **19 languages**. Your choice is written to `language.txt` in the install folder.
-  3. On first launch — or when an upgrade is installed with a different language — the app opens in that language. If you change the language inside the app later, your choice is preserved across normal updates.
-- **Windows 7 crash fixed** when opening a PDF (image object lifetime bug).
-- **Safe saving**: a failed save no longer closes the document; the original is reopened and password protection is restored.
-- **Work-loss protection**: confirmation before opening another file or closing with unsaved changes.
-- Better “Fit width” after layout settles, cleaner menu rebuilds on language change, and Arabic/Persian digits in split ranges.
+- **New PDF Library**: keep your PDFs in one place with a thumbnail, page count, file size and date added.
+- **Flexible organisation**: instant name search, creatable categories, favorites, and sorting by name or date added.
+- **Grid or list view**, and double-click any file to open it in the current reader.
+- **“Remove from library”** deletes only the entry, never the original PDF.
+- **Fully local**: the index, favorites and categories are stored in the app's existing settings — no PDFs are copied and no online service is used.
+- “PDF Library” button in the toolbar and the File/Tools menus (`Ctrl+L`).
 
 Full history: [CHANGELOG.md](CHANGELOG.md)
 
@@ -61,6 +60,7 @@ Full history: [CHANGELOG.md](CHANGELOG.md)
 ## Features
 
 - **Read**: zoom, fit width/page, page navigation, thumbnails, in-document search with highlighted hits.
+- **Library**: a local PDF library with thumbnails, name search, categories, favorites, sorting, grid/list views, and opening files in the reader. Only original paths are stored.
 - **Edit**: highlight text, sticky notes, freehand drawing, add text (**correct Arabic shaping and RTL via insert_htmlbox**), insert/delete/rotate pages, fill forms.
 - **Sign**: insert a transparent PNG signature at a sensible size while keeping its aspect ratio.
 - **File tools**: merge, split (every N pages or ranges), compress, password-protect (AES-256), remove protection.
@@ -80,6 +80,8 @@ Full history: [CHANGELOG.md](CHANGELOG.md)
 | 🇬🇷 Greek | 🇮🇷 Persian (RTL) | 🇺🇦 Ukrainian | |
 
 The whole UI switches to right-to-left for Arabic and Persian, and the choice is saved automatically.
+
+> PDF Library text is available in Arabic and English. Other languages show the library text in English while the rest of the interface stays translated.
 
 ---
 
@@ -151,7 +153,7 @@ Create a clean source archive for uploading through the GitHub website:
 python scripts\make_source_zip.py
 ```
 
-Output: `dist\AjoubyPDF-1.2.0-source.zip` — see [release/README.md](release/README.md).
+Output: `dist\AjoubyPDF-1.3.0-source.zip` - see [release/README.md](release/README.md).
 
 ---
 
@@ -179,6 +181,7 @@ Output: `dist\AjoubyPDF-1.2.0-source.zip` — see [release/README.md](release/RE
 ```bash
 python tests/test_ui.py
 python tests/test_ui_home.py
+python tests/test_library.py
 python tests/test_lazy.py
 python tests/test_word_excel.py
 python tests/test_language.py
@@ -208,4 +211,4 @@ python tests/test_installer_languages.py
 
 ---
 
-Made with ❤️ — **Ajouby PDF** 1.2.0
+Made with ❤️ — **Ajouby PDF** 1.3.0

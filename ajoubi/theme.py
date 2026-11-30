@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """الثيم: ألوان مريحة، أيقونات مرسومة (بدون صور خارجية لتوفير الرام)، وأنماط QSS"""
 
+import math
+
 from .qt_compat import (
     Qt, QColor, QPainter, QPixmap, QIcon, QPen, QFont, QPolygonF, QPointF,
     QPainterPath, QRectF, QSize,
@@ -295,6 +297,46 @@ def _draw_last(p):
     _tri(p, [(5.5, 5.5), (5.5, 18.5), (15.5, 12)])
 
 
+def _draw_library(p):
+    """كتب واقفة — رمز مكتبة الملفات"""
+    p.drawRoundedRect(QRectF(3.8, 5.2, 4.6, 12.6), 1.1, 1.1)
+    p.drawRoundedRect(QRectF(9.4, 4.1, 4.6, 13.7), 1.1, 1.1)
+    path = QPainterPath()
+    path.moveTo(15.4, 6.4)
+    path.lineTo(19.1, 7.5)
+    path.lineTo(17.0, 18.2)
+    path.lineTo(13.3, 17.1)
+    path.closeSubpath()
+    p.drawPath(path)
+    p.drawLine(2.8, 19.6, 20.2, 19.6)
+
+
+def _draw_star(p):
+    points = []
+    for i in range(10):
+        angle = -math.pi / 2 + i * math.pi / 5
+        radius = 8.4 if i % 2 == 0 else 3.7
+        points.append(QPointF(11 + radius * math.cos(angle),
+                              11 + radius * math.sin(angle)))
+    p.drawPolygon(QPolygonF(points))
+
+
+def _draw_grid(p):
+    p.drawRoundedRect(QRectF(4, 4, 6, 6), 1.2, 1.2)
+    p.drawRoundedRect(QRectF(12, 4, 6, 6), 1.2, 1.2)
+    p.drawRoundedRect(QRectF(4, 12, 6, 6), 1.2, 1.2)
+    p.drawRoundedRect(QRectF(12, 12, 6, 6), 1.2, 1.2)
+
+
+def _draw_list(p):
+    p.drawRoundedRect(QRectF(4, 5, 3, 3), 0.8, 0.8)
+    p.drawRoundedRect(QRectF(4, 10.5, 3, 3), 0.8, 0.8)
+    p.drawRoundedRect(QRectF(4, 16, 3, 3), 0.8, 0.8)
+    p.drawLine(9, 6.5, 19, 6.5)
+    p.drawLine(9, 12, 19, 12)
+    p.drawLine(9, 17.5, 19, 17.5)
+
+
 _ICONS = {
     "open": _draw_open, "save": _draw_save, "recent": _draw_recent,
     "home": _draw_home, "guide": _draw_guide, "help": _draw_help,
@@ -312,6 +354,8 @@ _ICONS = {
     "fit_width": _draw_fit_width, "fit_page": _draw_fit_page,
     "first": _draw_first, "prev": _draw_prev,
     "next": _draw_next, "last": _draw_last,
+    "library": _draw_library, "star": _draw_star,
+    "grid": _draw_grid, "list": _draw_list,
 }
 
 
@@ -581,5 +625,54 @@ QLabel#guideSubtitle {{
 QTextBrowser#guideView {{
     background: white; border: 1px solid {c['border']};
     border-radius: 10px; padding: 6px;
+}}
+
+/* ---------- مكتبة PDF ---------- */
+QComboBox {{
+    background: white; border: 1px solid #cfd8e3;
+    border-radius: 8px; padding: 4px 9px; min-height: 22px;
+}}
+QComboBox:focus {{ border: 1px solid {c['accent']}; }}
+QComboBox::drop-down {{ border: none; width: 20px; }}
+QComboBox QAbstractItemView {{
+    background: white; border: 1px solid {c['border']};
+    border-radius: 6px; padding: 4px; outline: 0;
+    selection-background-color: {c['accent_soft']};
+    selection-color: {c['text']};
+}}
+QLabel#libraryTitle {{
+    font-size: 18pt; font-weight: 600; color: {c['text']};
+    background: transparent;
+}}
+QLabel#libraryCount {{ color: {c['text_soft']}; background: transparent; }}
+QLabel#libraryNote {{ color: {c['text_soft']}; font-size: 9pt; background: transparent; }}
+QLabel#libraryStatus {{ color: {c['success']}; font-size: 9pt; background: transparent; }}
+QLabel#libraryEmpty {{
+    color: {c['text_soft']}; font-size: 11pt;
+    background: {c['surface']}; border: 1px dashed #c8d4e2;
+    border-radius: 12px; padding: 20px;
+}}
+QListWidget#libraryList {{
+    background: {c['surface']}; border: 1px solid {c['border']};
+    border-radius: 12px; outline: 0; padding: 8px;
+}}
+QListWidget#libraryList::item {{
+    color: {c['text']}; background: transparent;
+    border: 1px solid transparent; border-radius: 10px; padding: 6px;
+}}
+QListWidget#libraryList::item:hover {{
+    background: #f7fbff; border: 1px solid #d8e7fb;
+}}
+QListWidget#libraryList::item:selected {{
+    background: {c['accent_soft']}; border: 1px solid {c['accent']};
+    color: {c['text']};
+}}
+QToolButton#libTool {{
+    background: white; border: 1px solid {c['border']};
+    border-radius: 8px; padding: 5px 8px;
+}}
+QToolButton#libTool:hover {{ background: {c['accent_soft']}; }}
+QToolButton#libTool:checked {{
+    background: {c['accent_soft']}; border: 1px solid {c['accent']};
 }}
 """

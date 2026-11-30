@@ -11,8 +11,8 @@
 [Setup]
 AppId={{DE803BB5-074B-445C-9631-7C10310ECAC1}
 AppName=Ajouby PDF
-AppVersion=1.2.0
-AppVerName=Ajouby PDF 1.2.0
+AppVersion=1.3.0
+AppVerName=Ajouby PDF 1.3.0
 AppPublisher=Ajouby
 DefaultDirName={autopf}\AjoubyPDF
 DefaultGroupName=Ajouby PDF
@@ -34,11 +34,11 @@ ChangesAssociations=yes
 CloseApplications=yes
 MinVersion=6.1sp1
 PrivilegesRequiredOverridesAllowed=commandline
-VersionInfoVersion=1.2.0.0
+VersionInfoVersion=1.3.0.0
 VersionInfoCompany=Ajouby
 VersionInfoDescription=Ajouby PDF Setup (Windows 7/8)
 VersionInfoProductName=Ajouby PDF
-VersionInfoProductVersion=1.2.0
+VersionInfoProductVersion=1.3.0
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"

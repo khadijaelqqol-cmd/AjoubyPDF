@@ -12,7 +12,7 @@ except Exception:
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, root)
 
-from ajoubi import i18n  # noqa: E402
+from ajoubi import __version__, i18n  # noqa: E402
 
 installer_dir = os.path.join(root, "installer")
 page_path = os.path.join(installer_dir, "language_page.iss")
@@ -38,7 +38,7 @@ for name in ("installer_win10.iss", "installer_win7.iss"):
     assert '#include "language_page.iss"' in text, name
     assert "DisableWelcomePage=yes" in text, name
     assert 'Name: "english"' in text and 'Name: "arabic"' in text, name
-    assert "AppVersion=1.2.0" in text, name
+    assert "AppVersion=%s" % __version__ in text, name
     assert "SourceDir=" in text, name
     assert "OutputDir=" in text, name
 

@@ -30,6 +30,7 @@ from .qt_compat import (
 from . import i18n, pdf_ops
 from . import __version__, APP_NAME, ORG_NAME
 from .dialogs import SplitDialog, FormsDialog, GuideDialog
+from .library import LibraryStore, LibraryDialog
 from .theme import icon as theme_icon, card_icon, CARD_COLORS
 
 PDF_FILTER = "PDF (*.pdf)"
@@ -394,6 +395,7 @@ class MainWindow(QMainWindow):
         self._searching = False
         self._first_show = True
         self.recent = self._load_recent()
+        self.library = LibraryStore(self.settings)
 
         QPixmapCache.setCacheLimit(32768)  # 32 MB — يقلّل استهلاك الرام
         self.setAcceptDrops(True)
@@ -524,6 +526,8 @@ class MainWindow(QMainWindow):
             return sep
 
         self.act_open = add("open", "open", self.open_file, needs_doc=False)
+        self.act_library = add("library", "library", self.show_library,
+                               needs_doc=False)
         self.act_save = add("save", "save", self.save)
 
         separator()
@@ -673,6 +677,8 @@ class MainWindow(QMainWindow):
         m_file = bar.addMenu(i18n.tr("file_menu"))
         self._menu_action(m_file, "open", self.open_file, "open",
                           QKeySequence.Open)
+        self._menu_action(m_file, "library", self.show_library, "library",
+                          QKeySequence("Ctrl+L"))
         self.recent_menu = m_file.addMenu(theme_icon("recent"),
                                           i18n.tr("open_recent"))
         self._rebuild_recent_menu()
@@ -713,6 +719,8 @@ class MainWindow(QMainWindow):
 
         # --- أدوات ---
         m_tools = bar.addMenu(i18n.tr("tools_menu"))
+        self._menu_action(m_tools, "library", self.show_library, "library")
+        m_tools.addSeparator()
         self._menu_action(m_tools, "merge", self.merge_files, "merge")
         self._menu_action(m_tools, "split", self.split_file, "split",
                           needs_file=True)
@@ -2051,6 +2059,14 @@ class MainWindow(QMainWindow):
     def show_guide(self):
         dlg = GuideDialog(self)
         dialog_exec(dlg)
+
+    def show_library(self):
+        """فتح مكتبة PDF؛ يُفتح الملف المختار في القارئ بعد إغلاق المكتبة"""
+        dlg = LibraryDialog(self.library, self)
+        dialog_exec(dlg)
+        path = dlg.pending_open
+        if path:
+            self.load_file(path)
 
     def show_about(self):
         QMessageBox.about(self, i18n.tr("about"),

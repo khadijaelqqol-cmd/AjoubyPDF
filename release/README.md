@@ -25,9 +25,9 @@
 ```bat
 git init
 git add .
-git commit -m "Ajouby PDF 1.2.0"
+git commit -m "Ajouby PDF 1.3.0"
 git branch -M main
-git remote add origin https://github.com/USERNAME/REPO.git
+git remote add origin https://github.com/khadijaelqqol-cmd/AjoubyPDF.git
 git push -u origin main
 ```
 
@@ -44,9 +44,9 @@ git push -u origin main
 python scripts\make_source_zip.py
 ```
 
-1. فك ضغط `dist\AjoubyPDF-1.2.0-source.zip`.
+1. فك ضغط `dist\AjoubyPDF-1.3.0-source.zip`.
 2. افتح المستودع ← **Add file** ← **Upload files**.
-3. اسحب محتويات مجلد `AjoubyPDF-1.2.0` (وليس المجلد نفسه إن أردت أن تكون الملفات في الجذر).
+3. اسحب محتويات مجلد `AjoubyPDF-1.3.0` (وليس المجلد نفسه إن أردت أن تكون الملفات في الجذر).
 4. اكتب رسالة الحفظ واضغط **Commit changes**.
 
 الأرشيف لا يحتوي على `build/` أو `dist/` أو `Python38/` أو ملفات EXE، وحجمه أقل من 1 MB.
@@ -56,11 +56,11 @@ python scripts\make_source_zip.py
 1. افتح المستودع على GitHub.
 2. اضغط **Releases** في الشريط الجانبي، ثم **Draft a new release**.
 3. املأ:
-   - **Tag**: `v1.2.0`
-   - **Release title**: `Ajouby PDF 1.2.0`
+   - **Tag**: `v1.3.0`
+   - **Release title**: `Ajouby PDF 1.3.0`
    - **Description**: انسخ محتوى `SHA256SUMS.txt` وأضف سطراً تعريفياً:
      ```
-     تحميل اجوبي PDF 1.2.0 — Windows 10/11 و Windows 7/8 (64-bit)
+     تحميل اجوبي PDF 1.3.0 — Windows 10/11 و Windows 7/8 (64-bit)
      ```
 4. اسحب الملفين من `release/installers/` إلى خانة **Attach binaries**:
    - `AjoubyPDF_Setup_win10.exe`
@@ -73,10 +73,10 @@ python scripts\make_source_zip.py
 ### باستخدام GitHub CLI (اختياري)
 
 ```bat
-gh release create v1.2.0 ^
+gh release create v1.3.0 ^
   release\installers\AjoubyPDF_Setup_win10.exe ^
   release\installers\AjoubyPDF_Setup_win7.exe ^
-  --title "Ajouby PDF 1.2.0" ^
+  --title "Ajouby PDF 1.3.0" ^
   --notes-file release\SHA256SUMS.txt
 ```
 
@@ -93,7 +93,7 @@ scripts\build_installers.bat
 python scripts\package_release.py
 ```
 
-ثم أنشئ إصداراً جديداً (مثلاً `v1.2.1`) وأرفق الملفين الجديدين. لا تعِد استخدام وسم إصدار قديم؛ أنشئ وسمًا جديدًا حتى يبقى السجل واضحاً.
+ثم أنشئ إصداراً جديداً (مثلاً `v1.3.1`) وأرفق الملفين الجديدين. لا تعِد استخدام وسم إصدار قديم؛ أنشئ وسمًا جديدًا حتى يبقى السجل واضحاً.
 
 ---
 

@@ -1,5 +1,31 @@
 # سجل التغييرات / Changelog
 
+## 1.3.0 — 2026-11-30
+
+### العربية
+
+**مكتبة PDF**
+
+- زر «مكتبة PDF» في شريط الأدوات وقائمتي «ملف» و«أدوات» (اختصار `Ctrl+L`).
+- إضافة ملفات PDF وعرض الاسم والصورة المصغّرة وعدد الصفحات والحجم وتاريخ الإضافة.
+- بحث فوري بالاسم، وتصنيف داخل فئات قابلة للإنشاء، ومفضلة، وترتيب حسب الاسم أو تاريخ الإضافة.
+- تبديل العرض بين الشبكة والقائمة، وفتح الملف في القارئ الحالي بنقرة مزدوجة.
+- «حذف من المكتبة» يزيل السجل فقط ولا يحذف ملف PDF الأصلي.
+- حفظ الفهرس والمفضلة والفئات في `QSettings` الموجود، دون نسخ ملفات PDF أو استخدام أي خدمة إنترنت.
+- نصوص المكتبة بالعربية والإنجليزية، مع احتياطي إنجليزي لبقية اللغات.
+
+### English
+
+**PDF Library**
+
+- “PDF Library” button in the toolbar and the File/Tools menus (`Ctrl+L`).
+- Add PDFs and see name, thumbnail, page count, size and date added.
+- Instant name search, creatable categories, favorites, and sorting by name or date added.
+- Grid/list view toggle and double-click to open a file in the current reader.
+- “Remove from library” deletes only the entry, never the original PDF.
+- The index, favorites and categories are saved in the existing `QSettings` store — no PDFs are copied and no online service is used.
+- Library text in Arabic and English, with an English fallback for other languages.
+
 ## 1.2.0 — 2026-11-19
 
 ### العربية

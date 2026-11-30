@@ -19,7 +19,8 @@ try:
         QStatusBar, QFileDialog, QMessageBox, QInputDialog, QSpinBox, QLineEdit,
         QToolButton, QSizePolicy, QSplitter, QDialog, QDialogButtonBox,
         QRadioButton, QTableWidget, QTableWidgetItem, QHeaderView, QButtonGroup,
-        QPushButton, QTextBrowser, QFrame, QMenu,
+        QPushButton, QTextBrowser, QFrame, QMenu, QComboBox, QListView,
+        QAbstractItemView,
     )
 
     def app_exec(app):
@@ -46,7 +47,8 @@ except ImportError:
         QStatusBar, QFileDialog, QMessageBox, QInputDialog, QSpinBox, QLineEdit,
         QToolButton, QSizePolicy, QSplitter, QDialog, QDialogButtonBox,
         QRadioButton, QTableWidget, QTableWidgetItem, QHeaderView, QButtonGroup,
-        QPushButton, QTextBrowser, QFrame, QMenu,
+        QPushButton, QTextBrowser, QFrame, QMenu, QComboBox, QListView,
+        QAbstractItemView,
         QAction, QActionGroup,  # في Qt5 هذه في QtWidgets
     )
 

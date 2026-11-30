@@ -29,9 +29,24 @@ except ImportError:
     import fitz  # noqa: E402
 
 from ajoubi import i18n, guide  # noqa: E402
+import ajoubi.main_window as _main_window  # noqa: E402
 from ajoubi.main_window import MainWindow  # noqa: E402
 from ajoubi.dialogs import GuideDialog  # noqa: E402
 from ajoubi.translations_ui import UI_TRANSLATIONS  # noqa: E402
+
+# QSettings.setDefaultFormat لا يؤثر على QSettings(org, app) في PySide6 6.12،
+# لذلك نفرض صيغة INI صراحةً كي لا تقرأ الاختبارات إعدادات البرنامج الحقيقية.
+_RealQSettings = _main_window.QSettings
+
+
+def _test_qsettings(*args, **kwargs):
+    if len(args) == 2:
+        return _RealQSettings(QSettings.IniFormat, QSettings.UserScope,
+                              args[0], args[1])
+    return _RealQSettings(*args, **kwargs)
+
+
+_main_window.QSettings = _test_qsettings
 
 app = QApplication([])
 
@@ -48,12 +63,24 @@ d.close()
 codes = i18n.available_languages()
 assert len(codes) == 19, codes
 ui_keys = sorted(UI_TRANSLATIONS["en"].keys())
-assert len(ui_keys) == 24, len(ui_keys)
+core_keys = [k for k in ui_keys
+             if k != "library" and not k.startswith("library_")]
+library_keys = [k for k in ui_keys if k not in core_keys]
+assert len(core_keys) == 24, len(core_keys)
+assert len(library_keys) == 32, len(library_keys)
 for code in codes:
     table = i18n.TRANSLATIONS.get(code, {})
-    missing = [k for k in ui_keys if not str(table.get(k, "")).strip()]
+    missing = [k for k in core_keys if not str(table.get(k, "")).strip()]
     assert not missing, (code, missing)
-print("TRANSLATIONS OK: 19 languages x %d new keys" % len(ui_keys))
+for code in ("ar", "en"):
+    table = i18n.TRANSLATIONS.get(code, {})
+    missing = [k for k in library_keys if not str(table.get(k, "")).strip()]
+    assert not missing, (code, missing)
+# بقية اللغات تستخدم الاحتياطي الإنجليزي لنصوص المكتبة
+i18n.set_language("de")
+assert i18n.tr("library") == UI_TRANSLATIONS["en"]["library"]
+print("TRANSLATIONS OK: 19 languages x %d keys (+%d library keys ar/en)"
+      % (len(ui_keys), len(library_keys)))
 
 # مفتاح التوقيع الصحيح (كان يظهر كنص خام tool_sign)
 i18n.set_language("ar")
@@ -67,7 +94,8 @@ w.resize(1200, 800)
 assert not w.home.isHidden()
 visible = [a for a in w.toolbar.actions()
            if a.isVisible() and not a.isSeparator()]
-assert len(visible) == 2, "welcome toolbar should be minimal, got %d" % len(visible)
+assert len(visible) == 3, "welcome toolbar should be minimal, got %d" % len(visible)
+assert w.act_library.isVisible(), "library button must be available with no document"
 assert w.tools_bar.isHidden(), "drawing toolbar must be hidden with no document"
 
 # تكيّف البطاقات مع العرض

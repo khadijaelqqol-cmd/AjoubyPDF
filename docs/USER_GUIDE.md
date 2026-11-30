@@ -89,7 +89,21 @@ From the “File tools” menu or the “Tools” menu:
 
 > 💡 These tools need the file saved on disk; if you have not saved yet, use “Save As” first.
 
-## 9. Convert and export
+## 9. PDF Library
+
+Open the library from the “PDF Library” toolbar button or the File menu (`Ctrl+L`).
+
+- **Add files**: pick one or more PDFs. Files stay in their original locations and are never copied.
+- Search by name, and filter by category or by **Favorites**.
+- The star button shows favorites; add or remove a file from the right-click menu.
+- Sort by name or date added, and switch between grid and list views.
+- Double-click any file to open it in the current reader.
+- **Remove from library** deletes only the entry, never the original PDF.
+- To create a category: right-click a file → **Set category** → **New category…**.
+
+> 💡 Library data is stored locally with the app settings, and thumbnails are generated from the PDFs themselves — no copies are made.
+
+## 10. Convert and export
 
 From the “File” menu you can:
 
@@ -101,17 +115,18 @@ From the “File” menu you can:
 
 > 💡 Word and Excel export copies the text only; complex images and layout may not carry over.
 
-## 10. Search and change language
+## 11. Search and change language
 
 Type a word in the search box and press Enter. The app jumps to the first matching page and highlights matches in yellow.
 
 To change the language, open the “Language” menu and pick one. The whole interface flips to right-to-left for Arabic and Persian, and your choice is remembered.
 
-## 11. Keyboard shortcuts
+## 12. Keyboard shortcuts
 
 | Action | Press |
 |---|---|
 | Open a file | Ctrl + O |
+| PDF Library | Ctrl + L |
 | Save | Ctrl + S |
 | Save as | Ctrl + Shift + S |
 | Zoom in / out | Ctrl + + / Ctrl + - |
@@ -121,7 +136,7 @@ To change the language, open the “Language” menu and pick one. The whole int
 | User guide | F1 |
 | Quit | Ctrl + Q |
 
-## 12. Common questions
+## 13. Common questions
 
 | Problem | Solution |
 |---|---|
