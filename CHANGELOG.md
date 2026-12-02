@@ -1,5 +1,37 @@
 # سجل التغييرات / Changelog
 
+## 1.4.0 — 2026-12-01
+
+### العربية
+
+- **تبويبات متعددة:** فتح أكثر من PDF في نفس النافذة مع الحفاظ على الصفحة والتكبير
+  والبحث وحالة كل مستند عند التبديل (`Ctrl+T` لتبويب جديد، وزر × للإغلاق).
+- **تراجع/إعادة:** `Ctrl+Z` و`Ctrl+Y` للتدوير والحذف والإدراج والتعليقات والنماذج،
+  مع حدّ ذاكرة آمن لكل تبويب.
+- **إدارة صفحات إضافية:** نقل الصفحة لأعلى/أسفل، تكرارها، إدراج صفحة فارغة،
+  واستخراج الصفحة الحالية إلى ملف مستقل.
+- **وضع ليلي** كامل مع حفظ الاختيار، وأيقونات متوافقة مع الثيم.
+- **OCR أفضل:** اختيار العربية+الفرنسية+الإنجليزية معاً، دقة 300DPI، واكتشاف
+  حزم Tesseract المثبّتة محلياً والعمل دون إنترنت.
+- **بحث المكتبة:** تطبيع عربي (التشكيل/الهمزات/التاء المربوطة) وبحث متعدد الكلمات
+  في الاسم والمسار والفئة.
+- إصلاحات استقرار متعددة في الحفظ والإغلاق والتبديل بين المستندات.
+
+### English
+
+- **Multiple tabs:** open several PDFs in one window while preserving page, zoom,
+  search and edit state per document (`Ctrl+T`, close with ×).
+- **Undo/Redo** (`Ctrl+Z` / `Ctrl+Y`) for rotate, delete, insert, annotations and
+  forms, with a safe per-tab memory cap.
+- **More page tools:** move page up/down, duplicate, insert blank page, and extract
+  the current page to a separate file.
+- **Full dark mode** with a saved preference and theme-aware icons.
+- **Better OCR:** Arabic+French+English selection, 300 DPI, local Tesseract
+  language-pack detection, fully offline.
+- **Library search:** Arabic normalization (diacritics/hamza/taa marbuta) and
+  multi-word matching across name, path and category.
+- Stability fixes around saving, closing and switching documents.
+
 ## 1.3.0 — 2026-11-30
 
 ### العربية

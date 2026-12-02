@@ -23,10 +23,61 @@ COLORS = {
     "warn":       "#f2a33c",
     "danger":     "#dc4b4b",
     "sidebar":    "#f6f9fc",
+    "input":      "#ffffff",
+    "input_border": "#cfd8e3",
+    "surface_alt": "#f4f6f9",
+    "hover":      "#f7fbff",
+    "accent_press": "#d8e7fb",
+    "text_disabled": "#a9b4c1",
+    "page_bg":    "#ffffff",
+    "page_border": "#dbe3ec",
+    "dashed":     "#c8d4e2",
+    "scroll":     "#c3ccd8",
+    "scroll_hover": "#9fb0c2",
+    "disabled_bg": "#b9c6d4",
+    "tooltip_bg": "#26313c",
+    "tooltip_text": "#ffffff",
+}
+
+# لوحة ألوان الوضع الليلي: نفس المفاتيح حتى تعمل الأنماط دون تكرار
+DARK_COLORS = {
+    "bg":         "#151b23",
+    "surface":    "#1e2630",
+    "border":     "#2c3744",
+    "text":       "#e6edf5",
+    "text_soft":  "#9fb0c0",
+    "accent":     "#4f9bf0",
+    "accent_hi":  "#66abf5",
+    "accent_lo":  "#3b82d0",
+    "accent_soft": "#243a55",
+    "success":    "#4cc47c",
+    "warn":       "#f2b45c",
+    "danger":     "#ef6b6b",
+    "sidebar":    "#1a222c",
+    "input":      "#232d39",
+    "input_border": "#384657",
+    "surface_alt": "#202a35",
+    "hover":      "#26384d",
+    "accent_press": "#2c4a6e",
+    "text_disabled": "#66717f",
+    "page_bg":    "#ffffff",
+    "page_border": "#3a4654",
+    "dashed":     "#3a4a5c",
+    "scroll":     "#3c4a5a",
+    "scroll_hover": "#54677b",
+    "disabled_bg": "#39434f",
+    "tooltip_bg": "#e6edf5",
+    "tooltip_text": "#151b23",
 }
 
 ICON_COLOR = QColor("#3b4757")
 ICON_SIZE = 24
+
+
+def set_dark(dark):
+    """تحديث لون الأيقونات الافتراضي حسب الثيم الحالي."""
+    global ICON_COLOR
+    ICON_COLOR = QColor("#dbe6f2" if dark else "#3b4757")
 
 # ألوان أيقونات بطاقات الشاشة الرئيسية
 CARD_COLORS = {
@@ -257,6 +308,11 @@ def _draw_sign(p):
     p.drawLine(4, 19, 20, 19)
 
 
+def _draw_plus(p):
+    p.drawLine(QPointF(11, 5), QPointF(11, 17))
+    p.drawLine(QPointF(5, 11), QPointF(17, 11))
+
+
 def _draw_zoom(p, plus=True):
     p.drawEllipse(QRectF(4, 4, 11.5, 11.5))
     p.drawLine(15.5, 15.5, 20.5, 20.5)
@@ -355,7 +411,7 @@ _ICONS = {
     "first": _draw_first, "prev": _draw_prev,
     "next": _draw_next, "last": _draw_last,
     "library": _draw_library, "star": _draw_star,
-    "grid": _draw_grid, "list": _draw_list,
+    "grid": _draw_grid, "list": _draw_list, "plus": _draw_plus,
 }
 
 
@@ -417,8 +473,8 @@ def icon_size(size):
 # ======================================================================
 # ورقة الأنماط QSS — ثيم فاتح بسيط ومريح
 # ======================================================================
-def build_qss():
-    c = COLORS
+def build_qss(dark=False):
+    c = DARK_COLORS if dark else COLORS
     return f"""
 * {{
     font-family: "Segoe UI", "Tahoma", "Arial";
@@ -441,7 +497,7 @@ QMenu {{
 }}
 QMenu::item {{ padding: 7px 30px 7px 14px; border-radius: 6px; margin: 1px 2px; }}
 QMenu::item:selected {{ background: {c['accent']}; color: white; }}
-QMenu::item:disabled {{ color: #a9b4c1; }}
+QMenu::item:disabled {{ color: {c['text_disabled']}; }}
 QMenu::separator {{ height: 1px; background: {c['border']}; margin: 5px 8px; }}
 QMenu::icon {{ padding-right: 6px; }}
 
@@ -463,23 +519,23 @@ QToolBar QToolButton {{
     min-width: 50px;
 }}
 QToolBar QToolButton:hover {{ background: {c['accent_soft']}; }}
-QToolBar QToolButton:pressed {{ background: #d8e7fb; }}
+QToolBar QToolButton:pressed {{ background: {c['accent_press']}; }}
 QToolBar QToolButton:checked {{
     background: {c['accent_soft']};
     border: 1px solid {c['accent']};
     color: {c['accent_lo']};
 }}
-QToolBar QToolButton:checked:hover {{ background: #dbeafc; }}
-QToolBar QToolButton:disabled {{ color: #a9b4c1; }}
+QToolBar QToolButton:checked:hover {{ background: {c['accent_press']}; }}
+QToolBar QToolButton:disabled {{ color: {c['text_disabled']}; }}
 
 /* ---------- الحقول ---------- */
 QLineEdit, QSpinBox {{
-    background: white; border: 1px solid #cfd8e3;
+    background: {c['input']}; border: 1px solid {c['input_border']};
     border-radius: 8px; padding: 5px 9px;
     selection-background-color: {c['accent']};
 }}
 QLineEdit:focus, QSpinBox:focus {{ border: 1px solid {c['accent']}; }}
-QLineEdit:disabled {{ background: #f4f6f9; color: #a9b4c1; }}
+QLineEdit:disabled {{ background: {c['surface_alt']}; color: {c['text_disabled']}; }}
 QSpinBox::up-button, QSpinBox::down-button {{
     width: 15px; border: none; background: transparent;
 }}
@@ -487,7 +543,7 @@ QSpinBox::up-button:hover, QSpinBox::down-button:hover {{
     background: {c['accent_soft']}; border-radius: 4px;
 }}
 QToolTip {{
-    background: {c['text']}; color: white; border: none;
+    background: {c['tooltip_bg']}; color: {c['tooltip_text']}; border: none;
     padding: 6px 10px; border-radius: 6px; font-size: 9pt;
 }}
 
@@ -495,8 +551,8 @@ QToolTip {{
 QScrollArea {{ border: none; background: {c['bg']}; }}
 QWidget#canvas {{ background: {c['bg']}; }}
 QLabel#pageLabel {{
-    background: white;
-    border: 1px solid #dbe3ec;
+    background: {c['page_bg']};
+    border: 1px solid {c['page_border']};
 }}
 QWidget#homePanel {{ background: {c['bg']}; }}
 
@@ -515,7 +571,7 @@ QFrame#homeCard {{
 }}
 QFrame#homeCard:hover {{
     border: 1px solid {c['accent']};
-    background: #f7fbff;
+    background: {c['hover']};
 }}
 QLabel#homeCardTitle {{
     font-size: 10.5pt; font-weight: 600; color: {c['text']};
@@ -528,8 +584,8 @@ QLabel#homeCardHint {{
 QToolButton#homeCard:pressed {{ background: {c['accent_soft']}; }}
 QLabel#dropHint {{
     font-size: 10.5pt; color: {c['text_soft']};
-    border: 2px dashed #c8d4e2; border-radius: 14px;
-    padding: 14px 26px; background: #f8fafd;
+    border: 2px dashed {c['dashed']}; border-radius: 14px;
+    padding: 14px 26px; background: {c['surface_alt']};
 }}
 QLabel#dropHint[dragActive="true"] {{
     border: 2px dashed {c['accent']};
@@ -566,14 +622,14 @@ QListWidget#sidebar::item:selected {{
 /* ---------- أشرطة التمرير ---------- */
 QScrollBar:vertical {{ background: transparent; width: 11px; margin: 2px; }}
 QScrollBar::handle:vertical {{
-    background: #c3ccd8; border-radius: 5px; min-height: 30px;
+    background: {c['scroll']}; border-radius: 5px; min-height: 30px;
 }}
-QScrollBar::handle:vertical:hover {{ background: #9fb0c2; }}
+QScrollBar::handle:vertical:hover {{ background: {c['scroll_hover']}; }}
 QScrollBar:horizontal {{ background: transparent; height: 11px; margin: 2px; }}
 QScrollBar::handle:horizontal {{
-    background: #c3ccd8; border-radius: 5px; min-width: 30px;
+    background: {c['scroll']}; border-radius: 5px; min-width: 30px;
 }}
-QScrollBar::handle:horizontal:hover {{ background: #9fb0c2; }}
+QScrollBar::handle:horizontal:hover {{ background: {c['scroll_hover']}; }}
 QScrollBar::add-line, QScrollBar::sub-line {{ width: 0; height: 0; }}
 QScrollBar::add-page, QScrollBar::sub-page {{ background: transparent; }}
 
@@ -592,16 +648,16 @@ QPushButton {{
 }}
 QPushButton:hover {{ background: {c['accent_hi']}; }}
 QPushButton:pressed {{ background: {c['accent_lo']}; }}
-QPushButton:disabled {{ background: #b9c6d4; }}
+QPushButton:disabled {{ background: {c['disabled_bg']}; }}
 QPushButton#flatButton {{
-    background: white; color: {c['text']};
+    background: {c['input']}; color: {c['text']};
     border: 1px solid {c['border']};
 }}
 QPushButton#flatButton:hover {{ background: {c['accent_soft']}; }}
 
 /* ---------- الجداول والحوارات ---------- */
 QTableWidget {{
-    background: white; border: 1px solid {c['border']};
+    background: {c['input']}; border: 1px solid {c['border']};
     border-radius: 8px; gridline-color: {c['border']};
 }}
 QHeaderView::section {{
@@ -623,19 +679,19 @@ QLabel#guideSubtitle {{
     font-size: 10pt; color: {c['text_soft']}; background: transparent;
 }}
 QTextBrowser#guideView {{
-    background: white; border: 1px solid {c['border']};
+    background: {c['input']}; border: 1px solid {c['border']};
     border-radius: 10px; padding: 6px;
 }}
 
 /* ---------- مكتبة PDF ---------- */
 QComboBox {{
-    background: white; border: 1px solid #cfd8e3;
+    background: {c['input']}; border: 1px solid {c['input_border']};
     border-radius: 8px; padding: 4px 9px; min-height: 22px;
 }}
 QComboBox:focus {{ border: 1px solid {c['accent']}; }}
 QComboBox::drop-down {{ border: none; width: 20px; }}
 QComboBox QAbstractItemView {{
-    background: white; border: 1px solid {c['border']};
+    background: {c['input']}; border: 1px solid {c['border']};
     border-radius: 6px; padding: 4px; outline: 0;
     selection-background-color: {c['accent_soft']};
     selection-color: {c['text']};
@@ -649,7 +705,7 @@ QLabel#libraryNote {{ color: {c['text_soft']}; font-size: 9pt; background: trans
 QLabel#libraryStatus {{ color: {c['success']}; font-size: 9pt; background: transparent; }}
 QLabel#libraryEmpty {{
     color: {c['text_soft']}; font-size: 11pt;
-    background: {c['surface']}; border: 1px dashed #c8d4e2;
+    background: {c['surface']}; border: 1px dashed {c['dashed']};
     border-radius: 12px; padding: 20px;
 }}
 QListWidget#libraryList {{
@@ -661,18 +717,38 @@ QListWidget#libraryList::item {{
     border: 1px solid transparent; border-radius: 10px; padding: 6px;
 }}
 QListWidget#libraryList::item:hover {{
-    background: #f7fbff; border: 1px solid #d8e7fb;
+    background: {c['hover']}; border: 1px solid {c['accent_press']};
 }}
 QListWidget#libraryList::item:selected {{
     background: {c['accent_soft']}; border: 1px solid {c['accent']};
     color: {c['text']};
 }}
 QToolButton#libTool {{
-    background: white; border: 1px solid {c['border']};
+    background: {c['input']}; border: 1px solid {c['border']};
     border-radius: 8px; padding: 5px 8px;
 }}
 QToolButton#libTool:hover {{ background: {c['accent_soft']}; }}
 QToolButton#libTool:checked {{
     background: {c['accent_soft']}; border: 1px solid {c['accent']};
 }}
+
+/* ---------- تبويبات المستندات ---------- */
+QWidget#tabStrip {{ background: {c['surface']}; border-bottom: 1px solid {c['border']}; }}
+QTabBar#docTabs::tab {{
+    background: {c['surface_alt']}; color: {c['text_soft']};
+    border: 1px solid {c['border']}; border-bottom: none;
+    border-top-left-radius: 8px; border-top-right-radius: 8px;
+    padding: 6px 14px; margin: 4px 2px 0 2px; min-width: 90px;
+}}
+QTabBar#docTabs::tab:hover {{ background: {c['hover']}; color: {c['text']}; }}
+QTabBar#docTabs::tab:selected {{
+    background: {c['bg']}; color: {c['text']};
+    border-color: {c['accent']}; font-weight: 600;
+}}
+QTabBar#docTabs::close-button {{ padding: 2px; }}
+QToolButton#newTab {{
+    background: transparent; border: none; border-radius: 6px;
+    padding: 2px 8px; font-size: 16pt; color: {c['text_soft']};
+}}
+QToolButton#newTab:hover {{ background: {c['accent_soft']}; color: {c['accent']}; }}
 """

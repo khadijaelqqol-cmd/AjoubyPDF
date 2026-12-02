@@ -10,6 +10,7 @@
 import datetime
 import json
 import os
+import unicodedata
 
 try:
     import pymupdf as fitz  # PyMuPDF >= 2.0
@@ -21,7 +22,8 @@ from .qt_compat import (
     QDialog, QLabel, QLineEdit, QComboBox, QToolButton, QPushButton,
     QListWidget, QListWidgetItem, QListView, QAbstractItemView,
     QVBoxLayout, QHBoxLayout, QDialogButtonBox, QMenu,
-    QPixmap, QPainter, QColor, QPen, QImage, QIcon,
+    QPixmap, QPainter, QColor, QPen, QImage, QIcon, QCheckBox,
+    QThread, Signal,
 )
 from . import i18n
 from .theme import icon as theme_icon
@@ -30,6 +32,8 @@ ITEMS_KEY = "library_items"
 CATEGORIES_KEY = "library_categories"
 VIEW_KEY = "library_view"
 SORT_KEY = "library_sort"
+CONTENT_KEY = "library_content_search"
+CONTENT_MAX_CHARS = 2_000_000
 LAST_DIR_KEY = "last_dir"
 
 THUMB_SIZE = QSize(132, 160)
@@ -78,6 +82,21 @@ def _short(text, limit=42):
     if len(text) <= limit:
         return text
     return text[:max(1, limit - 1)].rstrip() + "…"
+
+
+_AR_SEARCH_MAP = str.maketrans({
+    "أ": "ا", "إ": "ا", "آ": "ا", "ٱ": "ا",
+    "ى": "ي", "ئ": "ي", "ؤ": "و", "ة": "ه",
+})
+
+
+def _search_key(text):
+    """توحيد النص للبحث: يتجاهل التشكيل والتطويل وفروق الهمزات."""
+    text = unicodedata.normalize("NFKD", str(text or "").casefold())
+    text = "".join(ch for ch in text if not unicodedata.combining(ch))
+    text = "".join(ch for ch in text if not ("\u064b" <= ch <= "\u065f"))
+    text = text.replace("\u0640", "").translate(_AR_SEARCH_MAP)
+    return " ".join(text.split())
 
 
 class LibraryStore:
@@ -328,6 +347,44 @@ class LibraryStore:
                     pass
 
 
+class _ContentSearchWorker(QThread):
+    """بحث نصي داخل ملفات PDF في خيط منفصل حتى لا تتجمد الواجهة."""
+
+    found = Signal(str, list)
+
+    def __init__(self, items, query, parent=None):
+        super().__init__(parent)
+        self.items = list(items)
+        self.query = query
+
+    def run(self):
+        tokens = _search_key(self.query).split()
+        hits = []
+        for item in self.items:
+            if self.isInterruptionRequested():
+                return
+            path = item.get("path")
+            if not path or not os.path.exists(path):
+                continue
+            chunks = []
+            size = 0
+            try:
+                with fitz.open(path) as doc:
+                    for page in doc:
+                        if self.isInterruptionRequested():
+                            return
+                        chunks.append(page.get_text("text"))
+                        size += len(chunks[-1])
+                        if size >= CONTENT_MAX_CHARS:
+                            break
+            except Exception:
+                continue
+            haystack = _search_key(" ".join(chunks))
+            if all(token in haystack for token in tokens):
+                hits.append(path)
+        self.found.emit(self.query, hits)
+
+
 class LibraryDialog(QDialog):
     """نافذة المكتبة: بحث، فئات، مفضلة، شبكة/قائمة، وفتح الملف في القارئ"""
 
@@ -341,6 +398,13 @@ class LibraryDialog(QDialog):
         self._view = view if view in ("grid", "list") else "grid"
         sort = str(store.settings.value(SORT_KEY, "date_desc") or "date_desc")
         self._sort = sort if sort in [c[0] for c in SORT_CHOICES] else "date_desc"
+        self._content_matches = set()
+        self._content_query = ""
+        self._content_worker = None
+        self._content_pending = False
+        self._search_timer = QTimer(self)
+        self._search_timer.setSingleShot(True)
+        self._search_timer.timeout.connect(self._start_content_search)
 
         self.setObjectName("libraryDialog")
         self.setWindowTitle(i18n.tr("library"))
@@ -384,6 +448,12 @@ class LibraryDialog(QDialog):
         self.search.setMinimumWidth(170)
         self.search.setMaximumWidth(340)
         bar.addWidget(self.search, 1)
+
+        self.content_btn = QCheckBox(self)
+        self.content_btn.setChecked(
+            str(self.store.settings.value(CONTENT_KEY, False)).lower()
+            in ("true", "1", "yes", "on"))
+        bar.addWidget(self.content_btn)
 
         self.category = QComboBox(self)
         self.category.setMinimumWidth(140)
@@ -456,7 +526,8 @@ class LibraryDialog(QDialog):
         root.addWidget(self.buttons)
 
         self.add_btn.clicked.connect(self._add_files)
-        self.search.textChanged.connect(lambda *a: self._refresh())
+        self.search.textChanged.connect(self._on_query_changed)
+        self.content_btn.toggled.connect(self._on_content_toggled)
         self.category.currentIndexChanged.connect(self._on_category_changed)
         self.fav_btn.toggled.connect(self._on_fav_toggled)
         self.sort.currentIndexChanged.connect(self._on_sort_changed)
@@ -474,6 +545,8 @@ class LibraryDialog(QDialog):
         self.add_btn.setText(i18n.tr("library_add"))
         self.search.setPlaceholderText(i18n.tr("library_search"))
         self.search.setToolTip(i18n.tr("library_search"))
+        self.content_btn.setText(i18n.tr("library_content"))
+        self.content_btn.setToolTip(i18n.tr("library_content_hint"))
         self.fav_btn.setToolTip(i18n.tr("library_favorites"))
         self.sort.setToolTip(i18n.tr("library_sort"))
         self.grid_btn.setToolTip(i18n.tr("library_grid"))
@@ -542,10 +615,73 @@ class LibraryDialog(QDialog):
         self._apply_view()
 
     # ------------------------------------------------------------------
+    # البحث النصي داخل الملفات (في خيط منفصل)
+    # ------------------------------------------------------------------
+    def _on_query_changed(self, *_args):
+        self._refresh()
+        self._schedule_content_search()
+
+    def _on_content_toggled(self, checked):
+        self.store.settings.setValue(CONTENT_KEY, bool(checked))
+        if not checked:
+            self._cancel_content_search()
+            self._content_matches = set()
+            self._content_query = ""
+        self._refresh()
+        self._schedule_content_search()
+
+    def _schedule_content_search(self):
+        query = _search_key(self.search.text())
+        if not self.content_btn.isChecked() or not query.split():
+            self._cancel_content_search()
+            return
+        self._search_timer.start(450)
+
+    def _start_content_search(self):
+        query = _search_key(self.search.text())
+        if not self.content_btn.isChecked() or not query.split():
+            return
+        if self._content_worker is not None and self._content_worker.isRunning():
+            self._content_pending = True
+            self._content_worker.requestInterruption()
+            return
+        self._content_pending = False
+        self._content_worker = _ContentSearchWorker(
+            self.store.items, query, self)
+        self._content_worker.found.connect(self._apply_content_results)
+        self._content_worker.finished.connect(self._content_finished)
+        self.status.setText(i18n.tr("library_searching_content"))
+        self._content_worker.start()
+
+    def _apply_content_results(self, query, paths):
+        if query != _search_key(self.search.text()):
+            return
+        self._content_query = query
+        self._content_matches = set(paths)
+        self._refresh()
+
+    def _content_finished(self):
+        if self.sender() is not self._content_worker:
+            return
+        self._content_worker = None
+        self.status.clear()
+        if self._content_pending and self.content_btn.isChecked():
+            self._content_pending = False
+            self._schedule_content_search()
+
+    def _cancel_content_search(self):
+        self._search_timer.stop()
+        if self._content_worker is not None and self._content_worker.isRunning():
+            self._content_worker.requestInterruption()
+
+    # ------------------------------------------------------------------
     # القائمة
     # ------------------------------------------------------------------
     def _filtered_items(self):
-        query = self.search.text().strip().casefold()
+        query = _search_key(self.search.text())
+        tokens = query.split()
+        content_ready = (self.content_btn.isChecked() and
+                         self._content_query == query and bool(tokens))
         flt = self.category.currentData() or FILTER_ALL
         rows = []
         for item in self.store.items:
@@ -557,10 +693,15 @@ class LibraryDialog(QDialog):
             if flt not in (FILTER_ALL, FILTER_FAV, FILTER_NONE) and \
                     category != flt:
                 continue
-            if query:
-                haystack = (item["name"] + " " +
-                            os.path.basename(item["path"])).casefold()
-                if query not in haystack:
+            if tokens:
+                haystack = _search_key(" ".join((
+                    item["name"], os.path.basename(item["path"]),
+                    category, os.path.dirname(item["path"]),
+                )))
+                metadata_ok = all(token in haystack for token in tokens)
+                content_ok = (content_ready and
+                              item["path"] in self._content_matches)
+                if not (metadata_ok or content_ok):
                     continue
             rows.append(item)
 
@@ -823,3 +964,9 @@ class LibraryDialog(QDialog):
     def resizeEvent(self, ev):
         super().resizeEvent(ev)
         QTimer.singleShot(0, self._ensure_thumbs)
+
+    def closeEvent(self, ev):
+        self._cancel_content_search()
+        if self._content_worker is not None:
+            self._content_worker.wait(1500)
+        super().closeEvent(ev)

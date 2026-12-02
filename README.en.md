@@ -4,7 +4,7 @@
 
 A lightweight Windows desktop PDF reader and editor in the spirit of Adobe Acrobat, with a simple, child-friendly interface, full RTL support, and **19 languages**.
 
-`Version 1.3.0` · `Windows 7 / 8 / 10 / 11 (64-bit)` · `19 languages` · `Arabic RTL`
+`Version 1.4.0` · `Windows 7 / 8 / 10 / 11 (64-bit)` · `19 languages` · `Arabic RTL`
 
 ---
 
@@ -44,14 +44,14 @@ Step-by-step: [Install guide](docs/INSTALL.en.md) · [دليل التثبيت ب
 
 ---
 
-## What's new in 1.3.0
+## What's new in 1.4.0
 
-- **New PDF Library**: keep your PDFs in one place with a thumbnail, page count, file size and date added.
-- **Flexible organisation**: instant name search, creatable categories, favorites, and sorting by name or date added.
-- **Grid or list view**, and double-click any file to open it in the current reader.
-- **“Remove from library”** deletes only the entry, never the original PDF.
-- **Fully local**: the index, favorites and categories are stored in the app's existing settings — no PDFs are copied and no online service is used.
-- “PDF Library” button in the toolbar and the File/Tools menus (`Ctrl+L`).
+- **Multiple tabs**: open several PDFs in one window, each keeping its own page, zoom and search state (`Ctrl+T` for a new tab).
+- **Undo/Redo** (`Ctrl+Z` / `Ctrl+Y`) for rotating, deleting and inserting pages, annotations and forms.
+- **Expanded page tools**: move a page up/down, duplicate it, insert a blank page, extract the current page, plus a thumbnail context menu.
+- **Full dark mode** saved between sessions, with theme-aware icons.
+- **Better offline OCR**: Arabic+French+English together, 300 DPI, and local Tesseract language-pack detection.
+- **Smarter library search**: ignores Arabic diacritics/hamza/taa-marbuta differences and supports multiple words across name, path and category.
 
 Full history: [CHANGELOG.md](CHANGELOG.md)
 
@@ -153,7 +153,7 @@ Create a clean source archive for uploading through the GitHub website:
 python scripts\make_source_zip.py
 ```
 
-Output: `dist\AjoubyPDF-1.3.0-source.zip` - see [release/README.md](release/README.md).
+Output: `dist\AjoubyPDF-1.4.0-source.zip` - see [release/README.md](release/README.md).
 
 ---
 
@@ -211,4 +211,4 @@ python tests/test_installer_languages.py
 
 ---
 
-Made with ❤️ — **Ajouby PDF** 1.3.0
+Made with ❤️ — **Ajouby PDF** 1.4.0

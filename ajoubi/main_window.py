@@ -23,7 +23,8 @@ from .qt_compat import (
     QMainWindow, QApplication, QWidget, QLabel, QScrollArea, QVBoxLayout,
     QGridLayout, QListWidget, QListWidgetItem, QToolBar, QStatusBar,
     QFileDialog, QMessageBox, QInputDialog, QSpinBox, QLineEdit, QToolButton,
-    QSizePolicy, QSplitter, QDialog, dialog_exec, QFrame, QMenu,
+    QSizePolicy, QSplitter, QDialog, dialog_exec, QFrame, QMenu, QTabBar,
+    QHBoxLayout,
     app_png_path,
 )
 
@@ -31,7 +32,9 @@ from . import i18n, pdf_ops
 from . import __version__, APP_NAME, ORG_NAME
 from .dialogs import SplitDialog, FormsDialog, GuideDialog
 from .library import LibraryStore, LibraryDialog
-from .theme import icon as theme_icon, card_icon, CARD_COLORS
+from .theme import (
+    icon as theme_icon, card_icon, CARD_COLORS, build_qss, set_dark,
+)
 
 PDF_FILTER = "PDF (*.pdf)"
 IMG_FILTER = "Images (*.png *.jpg *.jpeg *.bmp *.gif *.webp)"
@@ -42,6 +45,8 @@ MAX_RENDER_PIXELS = 12_000_000
 MIN_ZOOM, MAX_ZOOM = 0.1, 5.0
 THUMB_WIDTH = 104
 RECENT_MAX = 6
+UNDO_LIMIT = 20
+UNDO_MAX_BYTES = 64 * 1024 * 1024
 
 # مفاتيح الترجمة لأدوات التعليق (إصلاح: المفتاح الصحيح tool_signature)
 TOOL_KEYS = {
@@ -370,6 +375,38 @@ class PageLabel(QLabel):
 # ======================================================================
 # النافذة الرئيسية
 # ======================================================================
+class _TabState:
+    """حالة مستند واحد داخل تبويب: تبقى محفوظة عند تبديل التبويبات."""
+
+    def __init__(self, doc=None, file_path=None, password=None):
+        self.doc = doc
+        self.file_path = file_path
+        self.dirty = False
+        self.zoom = 1.2
+        self.zoom_mode = "fit_width"
+        self.password = password
+        self.search_hits = {}
+        self.page_sizes = []
+        self.page = 0
+        self.undo = []
+        self.redo = []
+        self.undo_bytes = 0
+
+    def reset(self, doc, file_path, password=None):
+        self.doc = doc
+        self.file_path = file_path
+        self.dirty = False
+        self.zoom = 1.2
+        self.zoom_mode = "fit_width"
+        self.password = password
+        self.search_hits = {}
+        self.page_sizes = []
+        self.page = 0
+        self.undo = []
+        self.redo = []
+        self.undo_bytes = 0
+
+
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
@@ -397,6 +434,14 @@ class MainWindow(QMainWindow):
         self.recent = self._load_recent()
         self.library = LibraryStore(self.settings)
 
+        # حالة التبويبات: كل مستند مفتوح له حالته الخاصة (صفحة/تكبير/تراجع)
+        self._tab_states = [_TabState()]
+        self._active_tab = 0
+        self._switching_tab = False
+        self.dark_mode = self._setting_bool("dark_mode", False)
+        self.undo_max_mb = max(8, self._setting_int("undo_max_mb", 64))
+        self.undo_max_bytes = self.undo_max_mb * 1024 * 1024
+
         QPixmapCache.setCacheLimit(32768)  # 32 MB — يقلّل استهلاك الرام
         self.setAcceptDrops(True)
         self.setMinimumSize(820, 560)
@@ -410,6 +455,7 @@ class MainWindow(QMainWindow):
         self._build_toolbar()
         self._build_shortcuts()
         self._retranslate()
+        self.set_dark_mode(self.dark_mode, persist=False)
         self._restore_state()
         self._show_document(False)
         self._update_title()
@@ -424,6 +470,12 @@ class MainWindow(QMainWindow):
             return value
         return str(value).strip().lower() not in ("false", "0", "", "none")
 
+    def _setting_int(self, key, default):
+        try:
+            return int(self.settings.value(key, default))
+        except (TypeError, ValueError):
+            return default
+
     def _restore_state(self):
         geo = self.settings.value("geometry")
         if geo:
@@ -435,11 +487,168 @@ class MainWindow(QMainWindow):
         self._update_sidebar()
 
     # ------------------------------------------------------------------
+    # التبويبات: حفظ/استرجاع حالة كل مستند
+    # ------------------------------------------------------------------
+    def _tab_title(self, state):
+        name = os.path.basename(state.file_path) if state.file_path else ""
+        if not name:
+            return i18n.tr("app_title")
+        return name + (" •" if state.dirty else "")
+
+    def _store_active_tab(self):
+        if not (0 <= self._active_tab < len(self._tab_states)):
+            return
+        st = self._tab_states[self._active_tab]
+        st.doc = self.doc
+        st.file_path = self.file_path
+        st.dirty = self.dirty
+        st.zoom = self.zoom
+        st.zoom_mode = self.zoom_mode
+        st.password = self._password
+        st.search_hits = self.search_hits
+        st.page_sizes = list(self._page_sizes)
+        st.page = self.current_page()
+
+    def _sync_active_tab(self):
+        self._store_active_tab()
+        self._update_tab_titles()
+
+    def _update_tab_titles(self):
+        if not hasattr(self, "tab_bar"):
+            return
+        self.tab_bar.blockSignals(True)
+        for i, st in enumerate(self._tab_states[:self.tab_bar.count()]):
+            self.tab_bar.setTabText(i, self._tab_title(st))
+            if st.file_path:
+                self.tab_bar.setTabToolTip(i, st.file_path)
+        self.tab_bar.blockSignals(False)
+
+    def _update_tab_strip_visibility(self):
+        if not hasattr(self, "tab_strip"):
+            return
+        self.tab_strip.setVisible(
+            bool(self.doc) and self.tab_bar.count() > 0)
+
+    def _restore_tab_state(self, st):
+        self._switching_tab = True
+        try:
+            if hasattr(self, "tab_bar") and 0 <= self._active_tab < self.tab_bar.count():
+                self.tab_bar.blockSignals(True)
+                self.tab_bar.setCurrentIndex(self._active_tab)
+                self.tab_bar.blockSignals(False)
+            self.doc = st.doc
+            self.file_path = st.file_path
+            self.dirty = st.dirty
+            self.zoom = st.zoom
+            self.zoom_mode = st.zoom_mode
+            self._password = st.password
+            self.search_hits = st.search_hits
+            self._page_sizes = list(st.page_sizes)
+            self._thumb_cache = {}
+            self._thumb_loaded = set()
+            self._clear_pages()
+            self._rebuild_thumb_items()
+            self._show_document(bool(self.doc))
+            if self.doc:
+                self.page_spin.setRange(1, max(1, self.page_count()))
+                self.page_spin.blockSignals(True)
+                self.page_spin.setValue(min(st.page + 1, self.page_count()))
+                self.page_spin.blockSignals(False)
+                self.render_all()
+                self.goto_page(st.page)
+            else:
+                self.page_spin.setRange(1, 1)
+                self.page_spin.blockSignals(True)
+                self.page_spin.setValue(1)
+                self.page_spin.blockSignals(False)
+            if hasattr(self, "find_edit"):
+                self.find_edit.blockSignals(True)
+                self.find_edit.setText("")
+                self.find_edit.blockSignals(False)
+            self._update_title()
+            self._update_page_label()
+            self._update_zoom_label()
+            self._update_actions_enabled()
+            self._update_undo_actions()
+            self._update_tab_strip_visibility()
+            self._schedule_refit()
+        finally:
+            self._switching_tab = False
+
+    def _activate_tab(self, index):
+        if not (0 <= index < len(self._tab_states)):
+            return
+        if index == self._active_tab:
+            return
+        self._store_active_tab()
+        self._active_tab = index
+        self._restore_tab_state(self._tab_states[index])
+
+    def _on_tab_changed(self, index):
+        if self._switching_tab or index < 0 or index == self._active_tab:
+            return
+        self._activate_tab(index)
+
+    def _add_tab_for_state(self, state, activate=True):
+        idx = len(self._tab_states)
+        self._tab_states.append(state)
+        self.tab_bar.blockSignals(True)
+        self.tab_bar.addTab(self._tab_title(state))
+        if state.file_path:
+            self.tab_bar.setTabToolTip(idx, state.file_path)
+        if activate:
+            self.tab_bar.setCurrentIndex(idx)
+        self.tab_bar.blockSignals(False)
+        if activate:
+            self._active_tab = idx
+        return idx
+
+    def _remove_tab_widget(self, index):
+        self.tab_bar.blockSignals(True)
+        self.tab_bar.removeTab(index)
+        self.tab_bar.blockSignals(False)
+
+    # ------------------------------------------------------------------
     # بناء الواجهة
     # ------------------------------------------------------------------
     def _build_widgets(self):
-        self.splitter = QSplitter(Qt.Horizontal, self)
-        self.setCentralWidget(self.splitter)
+        self.central = QWidget(self)
+        self.central_layout = QVBoxLayout(self.central)
+        self.central_layout.setContentsMargins(0, 0, 0, 0)
+        self.central_layout.setSpacing(0)
+
+        # شريط التبويبات (يظهر عند وجود مستند مفتوح)
+        self.tab_strip = QWidget(self.central)
+        self.tab_strip.setObjectName("tabStrip")
+        tab_lay = QHBoxLayout(self.tab_strip)
+        tab_lay.setContentsMargins(6, 0, 6, 0)
+        tab_lay.setSpacing(2)
+        self.tab_bar = QTabBar(self.tab_strip)
+        self.tab_bar.setObjectName("docTabs")
+        self.tab_bar.setExpanding(False)
+        self.tab_bar.setMovable(False)
+        self.tab_bar.setTabsClosable(True)
+        self.tab_bar.setDocumentMode(True)
+        self.tab_bar.setElideMode(Qt.ElideMiddle)
+        self.tab_bar.setUsesScrollButtons(True)
+        self.tab_bar.currentChanged.connect(self._on_tab_changed)
+        self.tab_bar.tabCloseRequested.connect(self.close_tab)
+        self.new_tab_btn = QToolButton(self.tab_strip)
+        self.new_tab_btn.setObjectName("newTab")
+        self.new_tab_btn.setIcon(theme_icon("plus", 18))
+        self.new_tab_btn.setIconSize(QSize(18, 18))
+        self.new_tab_btn.setToolTip(i18n.tr("tab_new"))
+        self.new_tab_btn.clicked.connect(
+            lambda *a: self.open_file(new_tab=True))
+        tab_lay.addWidget(self.tab_bar, 0)
+        tab_lay.addWidget(self.new_tab_btn, 0)
+        tab_lay.addStretch(1)
+        self.tab_strip.hide()
+        self.central_layout.addWidget(self.tab_strip)
+
+        self.splitter = QSplitter(Qt.Horizontal, self.central)
+        self.central_layout.addWidget(self.splitter, 1)
+        self.setCentralWidget(self.central)
 
         # لوحة الصور المصغرة (تظهر فقط عند فتح ملف)
         self.thumb_list = QListWidget(self)
@@ -452,6 +661,9 @@ class MainWindow(QMainWindow):
         self.thumb_list.currentRowChanged.connect(self._goto_row)
         self.thumb_list.verticalScrollBar().valueChanged.connect(
             self._on_thumb_scroll)
+        self.thumb_list.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.thumb_list.customContextMenuRequested.connect(
+            self._thumb_context_menu)
         self.splitter.addWidget(self.thumb_list)
 
         # منطقة العرض
@@ -512,6 +724,8 @@ class MainWindow(QMainWindow):
                 mirror=False):
             act = QAction(theme_icon(icon_name, 26, None, mirror),
                           i18n.tr(text_key), self)
+            act.setProperty("icon_name", icon_name)
+            act.setProperty("icon_mirror", bool(mirror))
             act.setCheckable(checkable)
             act.triggered.connect(lambda *a, s=slot: s())
             if needs_doc:
@@ -564,6 +778,7 @@ class MainWindow(QMainWindow):
 
         separator()
         self.act_sidebar = QAction(theme_icon("sidebar", 26), "", self)
+        self.act_sidebar.setProperty("icon_name", "sidebar")
         self.act_sidebar.setCheckable(True)
         self.act_sidebar.setChecked(self._sidebar_user_visible)
         self.act_sidebar.setToolTip(i18n.tr("sidebar_toggle"))
@@ -598,6 +813,7 @@ class MainWindow(QMainWindow):
         for mode in TOOL_MODES:
             key = TOOL_KEYS[mode]
             act = QAction(theme_icon(mode, 26), i18n.tr(key), self)
+            act.setProperty("icon_name", mode)
             act.setCheckable(True)
             act.setData("doc")
             act.triggered.connect(lambda *a, m=mode: self.set_tool(m))
@@ -628,6 +844,7 @@ class MainWindow(QMainWindow):
 
         tools.addSeparator()
         act = QAction(theme_icon("close", 26), i18n.tr("close_file"), self)
+        act.setProperty("icon_name", "close")
         act.setData("doc")
         act.triggered.connect(lambda *a: self.close_file())
         tools.addAction(act)
@@ -646,6 +863,21 @@ class MainWindow(QMainWindow):
         self.act_escape.triggered.connect(lambda *a: self.set_tool("pointer"))
         self.addAction(self.act_escape)
 
+        # التنقل بين التبويبات
+        for seq, delta in (("Ctrl+Tab", 1), ("Ctrl+Shift+Tab", -1)):
+            act = QAction(self)
+            act.setShortcut(QKeySequence(seq))
+            act.triggered.connect(
+                lambda *a, d=delta: self._cycle_tab(d))
+            self.addAction(act)
+
+    def _cycle_tab(self, delta):
+        count = self.tab_bar.count()
+        if count < 2:
+            return
+        self.tab_bar.setCurrentIndex(
+            (self._active_tab + int(delta)) % count)
+
     # ------------------------------------------------------------------
     # القوائم
     # ------------------------------------------------------------------
@@ -654,6 +886,7 @@ class MainWindow(QMainWindow):
                      checkable=False, checked=False):
         if icon_name:
             act = QAction(theme_icon(icon_name), i18n.tr(key), menu)
+            act.setProperty("icon_name", icon_name)
         else:
             act = QAction(i18n.tr(key), menu)
         if shortcut is not None:
@@ -677,6 +910,9 @@ class MainWindow(QMainWindow):
         m_file = bar.addMenu(i18n.tr("file_menu"))
         self._menu_action(m_file, "open", self.open_file, "open",
                           QKeySequence.Open)
+        self._menu_action(m_file, "tab_new",
+                          lambda: self.open_file(new_tab=True), "open",
+                          QKeySequence("Ctrl+T"))
         self._menu_action(m_file, "library", self.show_library, "library",
                           QKeySequence("Ctrl+L"))
         self.recent_menu = m_file.addMenu(theme_icon("recent"),
@@ -705,10 +941,31 @@ class MainWindow(QMainWindow):
 
         # --- تحرير ---
         m_edit = bar.addMenu(i18n.tr("edit_menu"))
+        self.act_undo = self._menu_action(
+            m_edit, "undo", self.undo, None, QKeySequence("Ctrl+Z"),
+            needs_doc=True)
+        self.act_redo = self._menu_action(
+            m_edit, "redo", self.redo, None, QKeySequence("Ctrl+Y"),
+            needs_doc=True)
+        self.act_redo.setShortcuts([QKeySequence("Ctrl+Y"),
+                                    QKeySequence("Ctrl+Shift+Z")])
+        self._menu_action(m_edit, "undo_memory",
+                          self.configure_undo_memory)
+        m_edit.addSeparator()
         self._menu_action(m_edit, "insert_pages", self.insert_pages, "page",
                           needs_doc=True)
         self._menu_action(m_edit, "delete_page", self.delete_page, "delete",
                           needs_doc=True)
+        self._menu_action(m_edit, "move_page_up",
+                          lambda: self.move_page(-1), "prev", needs_doc=True)
+        self._menu_action(m_edit, "move_page_down",
+                          lambda: self.move_page(1), "next", needs_doc=True)
+        self._menu_action(m_edit, "duplicate_page", self.duplicate_page,
+                          "page", needs_doc=True)
+        self._menu_action(m_edit, "insert_blank_page",
+                          self.insert_blank_page, "page", needs_doc=True)
+        self._menu_action(m_edit, "extract_page",
+                          self.extract_current_page, "export", needs_doc=True)
         self._menu_action(m_edit, "rotate_cw", lambda: self.rotate_page(90),
                           "rotate", needs_doc=True)
         self._menu_action(m_edit, "rotate_ccw", lambda: self.rotate_page(-90),
@@ -766,6 +1023,10 @@ class MainWindow(QMainWindow):
         act.triggered.connect(lambda checked=False: self._toggle_sidebar(checked))
         m_view.addAction(act)
         self.act_sidebar_menu = act
+        m_view.addSeparator()
+        self.act_dark = self._menu_action(
+            m_view, "dark_mode", self._toggle_dark, "star",
+            checkable=True, checked=self.dark_mode)
 
         # --- اللغة ---
         m_lang = bar.addMenu(i18n.tr("language_menu"))
@@ -809,10 +1070,16 @@ class MainWindow(QMainWindow):
         for key, icon_name, slot in (
             ("rotate_cw", "rotate", lambda: self.rotate_page(90)),
             ("rotate_ccw", "rotate", lambda: self.rotate_page(-90)),
+            ("move_page_up", "prev", lambda: self.move_page(-1)),
+            ("move_page_down", "next", lambda: self.move_page(1)),
+            ("duplicate_page", "page", self.duplicate_page),
+            ("insert_blank_page", "page", self.insert_blank_page),
             ("delete_page", "delete", self.delete_page),
             ("insert_pages", "page", self.insert_pages),
+            ("extract_page", "export", self.extract_current_page),
         ):
             act = QAction(theme_icon(icon_name), i18n.tr(key), self.page_menu)
+            act.setProperty("icon_name", icon_name)
             act.setData("doc")
             act.triggered.connect(lambda *a, s=slot: s())
             self.page_menu.addAction(act)
@@ -832,6 +1099,7 @@ class MainWindow(QMainWindow):
         )
         for key, icon_name, slot, req in entries:
             act = QAction(theme_icon(icon_name), i18n.tr(key), self.file_menu)
+            act.setProperty("icon_name", icon_name)
             if req:
                 act.setData(req)
             act.triggered.connect(lambda *a, s=slot: s())
@@ -853,6 +1121,9 @@ class MainWindow(QMainWindow):
         self.find_edit.setToolTip(i18n.tr("find"))
         self.page_menu_btn.setToolTip(i18n.tr("page_tools"))
         self.file_menu_btn.setToolTip(i18n.tr("file_tools"))
+        self.new_tab_btn.setToolTip(i18n.tr("tab_new"))
+        if getattr(self, "act_dark", None) is not None:
+            self.act_dark.setChecked(self.dark_mode)
         self.home.retranslate()
         self.home.reflow(self.scroll.viewport().width())
         self._update_title()
@@ -864,6 +1135,8 @@ class MainWindow(QMainWindow):
         self._update_page_label()
         self._update_zoom_label()
         self._update_actions_enabled()
+        self._update_tab_titles()
+        self._update_undo_actions()
 
     # ------------------------------------------------------------------
     # أدوات مساعدة
@@ -917,6 +1190,7 @@ class MainWindow(QMainWindow):
         if hasattr(self, "toolbar"):
             for mode, act in getattr(self, "tool_actions", {}).items():
                 act.setEnabled(has_doc)
+        self._update_undo_actions()
 
     def _need_doc(self):
         if not self.doc:
@@ -936,7 +1210,10 @@ class MainWindow(QMainWindow):
 
     def _mark_dirty(self):
         self.dirty = True
+        if 0 <= self._active_tab < len(self._tab_states):
+            self._tab_states[self._active_tab].dirty = True
         self._update_title()
+        self._update_tab_titles()
 
     def _info(self, key):
         """رسالة نجاح غير مقيّدة بنافذة (أسهل للأطفال وأقل إزعاجاً)"""
@@ -1018,7 +1295,7 @@ class MainWindow(QMainWindow):
             self.settings.setValue("recent_files", self.recent)
             self._rebuild_recent_menu()
             return
-        self.load_file(path)
+        self.load_file(path, new_tab=True)
 
     # ------------------------------------------------------------------
     # فتح / حفظ / إغلاق
@@ -1034,23 +1311,25 @@ class MainWindow(QMainWindow):
             return not self.dirty
         return ret == QMessageBox.Discard
 
-    def open_file(self):
-        path, _ = QFileDialog.getOpenFileName(
+    def open_file(self, new_tab=True):
+        paths, _ = QFileDialog.getOpenFileNames(
             self, i18n.tr("open"), self._dialog_dir(), PDF_FILTER)
-        if path:
-            self.load_file(path)
+        for i, path in enumerate(paths):
+            use_new = (new_tab if i == 0 else True)
+            if not self.load_file(path, new_tab=use_new):
+                break
 
-    def load_file(self, path):
+    def load_file(self, path, new_tab=False):
         if not path or not os.path.exists(path):
             self._error(i18n.tr("recent_missing"))
-            return
-        if not self._confirm_discard():
-            return
+            return False
+        if not new_tab and self.doc is not None and not self._confirm_discard():
+            return False
         try:
             doc = fitz.open(path)
         except Exception as e:
             self._error(str(e))
-            return
+            return False
 
         # كلمة المرور
         password = None
@@ -1060,14 +1339,35 @@ class MainWindow(QMainWindow):
                 QLineEdit.Password)
             if not ok:
                 doc.close()
-                return
+                return False
             if doc.authenticate(pw):
                 password = pw
                 break
             QMessageBox.warning(self, i18n.tr("app_title"),
                                 i18n.tr("wrong_password"))
 
-        old = self.doc
+        # افتح في تبويب جديد إن طُلب وكان هناك مستند مفتوح
+        if new_tab and self.doc is not None:
+            self._store_active_tab()
+            st = _TabState(doc, path, password)
+            self._add_tab_for_state(st, activate=True)
+            self._active_tab = len(self._tab_states) - 1
+        else:
+            st = self._tab_states[self._active_tab]
+            old = self.doc
+            if old is not None and old is not doc:
+                try:
+                    old.close()
+                except Exception:
+                    pass
+            st.reset(doc, path, password)
+            if self.tab_bar.count() == 0:
+                self.tab_bar.blockSignals(True)
+                self.tab_bar.addTab(self._tab_title(st))
+                self.tab_bar.blockSignals(False)
+            else:
+                self._update_tab_titles()
+
         self.doc = doc
         self.file_path = path
         self.dirty = False
@@ -1077,11 +1377,6 @@ class MainWindow(QMainWindow):
         self.zoom_mode = "fit_width"
         self._remember_dir(path)
 
-        if old is not None:
-            try:
-                old.close()
-            except Exception:
-                pass
         self._clear_pages()
         self._cache_page_sizes()
         self._rebuild_thumb_items()
@@ -1098,6 +1393,22 @@ class MainWindow(QMainWindow):
         if self.page_count():
             self.goto_page(0)
         self._add_recent(path)
+
+        st.doc = doc
+        st.file_path = path
+        st.dirty = False
+        st.zoom = self.zoom
+        st.zoom_mode = self.zoom_mode
+        st.search_hits = {}
+        st.page_sizes = list(self._page_sizes)
+        st.page = 0
+        st.undo = []
+        st.redo = []
+        st.undo_bytes = 0
+        self._update_tab_titles()
+        self._update_tab_strip_visibility()
+        self._update_undo_actions()
+
         self._update_page_label()
         self._update_zoom_label()
         self._update_actions_enabled()
@@ -1105,6 +1416,7 @@ class MainWindow(QMainWindow):
         self._schedule_refit()
         # ملاءمة دقيقة بعد أن يستقر التخطيط (شريط الصفحات المصغّرة/أشرطة التمرير)
         QTimer.singleShot(0, self._apply_fit)
+        return True
 
     def _reopen_saved(self):
         """إعادة فتح الملف بعد الحفظ مع إعادة توثيق كلمة المرور إن وجدت"""
@@ -1131,7 +1443,13 @@ class MainWindow(QMainWindow):
             self.doc = self._reopen_saved()
             self._cache_page_sizes()
             self.dirty = False
+            if 0 <= self._active_tab < len(self._tab_states):
+                st = self._tab_states[self._active_tab]
+                st.doc = self.doc
+                st.dirty = False
+                st.page_sizes = list(self._page_sizes)
             self._update_title()
+            self._update_tab_titles()
             self._info("saved")
             return True
         except Exception as e:
@@ -1163,9 +1481,14 @@ class MainWindow(QMainWindow):
                 self.doc.save(path, garbage=3, deflate=True)
             self.file_path = path
             self.dirty = False
+            if 0 <= self._active_tab < len(self._tab_states):
+                st = self._tab_states[self._active_tab]
+                st.file_path = path
+                st.dirty = False
             self._remember_dir(path)
             self._add_recent(path)
             self._update_title()
+            self._update_tab_titles()
             self._update_actions_enabled()
             self._info("saved")
             return True
@@ -1173,36 +1496,154 @@ class MainWindow(QMainWindow):
             self._error(str(e))
             return False
 
-    def close_file(self):
+    # ------------------------------------------------------------------
+    # التراجع/الإعادة (لقطات من المستند قبل كل تعديل)
+    # ------------------------------------------------------------------
+    def _doc_bytes(self):
+        if not self.doc:
+            return None
+        try:
+            return self.doc.tobytes(garbage=0, deflate=False)
+        except Exception:
+            return None
+
+    def _push_undo(self):
         if not self.doc:
             return
-        if not self._confirm_discard():
+        data = self._doc_bytes()
+        if data is None:
             return
+        st = self._tab_states[self._active_tab]
+        st.undo.append((data, self.current_page()))
+        st.undo_bytes += len(data)
+        while st.undo and (len(st.undo) > UNDO_LIMIT or
+                           st.undo_bytes > self.undo_max_bytes):
+            old = st.undo.pop(0)
+            st.undo_bytes -= len(old[0])
+        st.redo.clear()
+        self._update_undo_actions()
+
+    def _update_undo_actions(self):
+        if not (0 <= self._active_tab < len(self._tab_states)):
+            return
+        st = self._tab_states[self._active_tab]
+        for attr, enabled in (("act_undo", bool(st.undo)),
+                              ("act_redo", bool(st.redo))):
+            act = getattr(self, attr, None)
+            if act is not None:
+                act.setEnabled(enabled)
+
+    def _load_doc_bytes(self, data, page):
         try:
-            self.doc.close()
-        except Exception:
-            pass
-        self.doc = None
-        self.file_path = None
-        self.dirty = False
+            doc = fitz.open("pdf", data)
+            if doc.needs_pass and self._password:
+                doc.authenticate(self._password)
+        except Exception as e:
+            self._error(str(e))
+            return False
+        old = self.doc
+        self.doc = doc
+        if old is not None:
+            try:
+                old.close()
+            except Exception:
+                pass
         self.search_hits = {}
-        self._password = None
-        if hasattr(self, "find_edit"):
-            self.find_edit.clear()
-        self._page_sizes = []
+        self._thumb_cache = {}
+        self._thumb_loaded = set()
+        self._cache_page_sizes()
         self._clear_pages()
         self._rebuild_thumb_items()
-        self._show_document(False)
-        self.page_spin.setRange(1, 1)
-        self.page_spin.blockSignals(True)
-        self.page_spin.setValue(1)
-        self.page_spin.blockSignals(False)
-        self.zoom = 1.2
-        self._update_title()
-        self._update_page_label()
-        self._update_zoom_label()
-        self._update_actions_enabled()
+        self.render_all()
+        self.page_spin.setRange(1, max(1, self.page_count()))
+        self.goto_page(min(max(0, page), max(0, self.page_count() - 1)))
+        st = self._tab_states[self._active_tab]
+        st.doc = self.doc
+        st.page_sizes = list(self._page_sizes)
+        st.search_hits = {}
+        st.page = self.current_page()
+        self._mark_dirty()
+        self._update_undo_actions()
+        return True
+
+    def configure_undo_memory(self):
+        value, ok = QInputDialog.getInt(
+            self, i18n.tr("undo_memory"), i18n.tr("undo_memory_mb"),
+            self.undo_max_mb, 8, 2048, 8)
+        if not ok:
+            return
+        self.undo_max_mb = int(value)
+        self.undo_max_bytes = self.undo_max_mb * 1024 * 1024
+        self.settings.setValue("undo_max_mb", self.undo_max_mb)
+        for st in self._tab_states:
+            while st.undo and st.undo_bytes > self.undo_max_bytes:
+                old = st.undo.pop(0)
+                st.undo_bytes -= len(old[0])
+        self._update_undo_actions()
+        self.status.showMessage(
+            i18n.tr("undo_memory_set", self.undo_max_mb), 3500)
+
+    def undo(self):
+        if not self.doc:
+            return
+        st = self._tab_states[self._active_tab]
+        if not st.undo:
+            return
+        current = self._doc_bytes()
+        data, page = st.undo.pop()
+        st.undo_bytes -= len(data)
+        if current is not None:
+            st.redo.append((current, self.current_page()))
+        self._load_doc_bytes(data, page)
+        self.status.showMessage(i18n.tr("undo_done"), 2500)
+
+    def redo(self):
+        if not self.doc:
+            return
+        st = self._tab_states[self._active_tab]
+        if not st.redo:
+            return
+        current = self._doc_bytes()
+        data, page = st.redo.pop()
+        if current is not None:
+            st.undo.append((current, self.current_page()))
+            st.undo_bytes += len(current)
+            while st.undo and (len(st.undo) > UNDO_LIMIT or
+                               st.undo_bytes > self.undo_max_bytes):
+                old = st.undo.pop(0)
+                st.undo_bytes -= len(old[0])
+        self._load_doc_bytes(data, page)
+        self.status.showMessage(i18n.tr("redo_done"), 2500)
+
+    def close_file(self):
+        """إغلاق التبويب الحالي (يبقى البرنامج جاهزاً لفتح ملف آخر)."""
+        return self.close_tab(self._active_tab)
+
+    def close_tab(self, index):
+        if not (0 <= index < len(self._tab_states)):
+            return False
+        if index != self._active_tab:
+            self._activate_tab(index)
+        st = self._tab_states[index]
+        if st.doc is not None and st.dirty:
+            if not self._confirm_discard():
+                return False
+        if st.doc is not None:
+            try:
+                st.doc.close()
+            except Exception:
+                pass
+        self._tab_states.pop(index)
+        self._remove_tab_widget(index)
+
+        if not self._tab_states:
+            self._tab_states.append(_TabState())
+            self._active_tab = 0
+        else:
+            self._active_tab = min(index, len(self._tab_states) - 1)
+        self._restore_tab_state(self._tab_states[self._active_tab])
         self.status.showMessage(i18n.tr("status_ready"), 3000)
+        return True
 
     # ------------------------------------------------------------------
     # إظهار/إخفاء الأجزاء حسب الحالة
@@ -1589,6 +2030,7 @@ class MainWindow(QMainWindow):
                     self, i18n.tr("tool_note"), i18n.tr("note_text"))
                 if not ok or not text.strip():
                     return
+                self._push_undo()
                 page.add_text_annot(pt, text)
                 self.status.showMessage(i18n.tr("annot_added"), 3000)
             elif mode == "text":
@@ -1600,6 +2042,7 @@ class MainWindow(QMainWindow):
                     self, i18n.tr("font_size"), i18n.tr("font_size"), 14, 6, 96)
                 if not ok:
                     return
+                self._push_undo()
                 self._insert_text(page, pt, text, size)
                 self.status.showMessage(i18n.tr("annot_added"), 3000)
             elif mode == "sign":
@@ -1619,6 +2062,7 @@ class MainWindow(QMainWindow):
                 w = 140.0
                 h = min(220.0, w * ratio)
                 rect = fitz.Rect(pt.x, pt.y, pt.x + w, pt.y + h)
+                self._push_undo()
                 page.insert_image(rect, filename=self.sign_path)
                 self.status.showMessage(i18n.tr("annot_added"), 3000)
             self._mark_dirty()
@@ -1661,6 +2105,7 @@ class MainWindow(QMainWindow):
         if rect.is_empty or rect.is_infinite:
             return
         try:
+            self._push_undo()
             page = self.doc[idx]
             annot = page.add_highlight_annot(rect)
             if annot:
@@ -1676,6 +2121,7 @@ class MainWindow(QMainWindow):
         if not self._need_doc():
             return
         try:
+            self._push_undo()
             page = self.doc[idx]
             # إصلاح: add_freehand_annot غير موجودة في PyMuPDF الحديثة
             annot = page.add_ink_annot([list(pts)])
@@ -1750,6 +2196,7 @@ class MainWindow(QMainWindow):
             return
         idx = self.current_page()
         try:
+            self._push_undo()
             page = self.doc[idx]
             page.set_rotation((page.rotation + delta) % 360)
             self._mark_dirty()
@@ -1766,6 +2213,7 @@ class MainWindow(QMainWindow):
             return
         idx = self.current_page()
         try:
+            self._push_undo()
             self.doc.delete_page(idx)
             self.search_hits = {}
             self._mark_dirty()
@@ -1791,6 +2239,7 @@ class MainWindow(QMainWindow):
         if not ok:
             return
         try:
+            self._push_undo()
             start_at = (self.current_page() + 1 if choice == i18n.tr("after_current")
                         else self.page_count())
             with fitz.open(path) as src:
@@ -1806,12 +2255,116 @@ class MainWindow(QMainWindow):
         except Exception as e:
             self._error(str(e))
 
+    def _thumb_context_menu(self, pos):
+        item = self.thumb_list.itemAt(pos)
+        if item is None or not self.doc:
+            return
+        self.goto_page(self.thumb_list.row(item))
+        menu = QMenu(self)
+        entries = (
+            ("rotate_cw", "rotate", lambda: self.rotate_page(90)),
+            ("rotate_ccw", "rotate", lambda: self.rotate_page(-90)),
+            ("move_page_up", "prev", lambda: self.move_page(-1)),
+            ("move_page_down", "next", lambda: self.move_page(1)),
+            ("duplicate_page", "page", self.duplicate_page),
+            ("insert_blank_page", "page", self.insert_blank_page),
+            ("extract_page", "export", self.extract_current_page),
+            ("delete_page", "delete", self.delete_page),
+        )
+        for key, icon_name, slot in entries:
+            act = menu.addAction(theme_icon(icon_name), i18n.tr(key))
+            act.triggered.connect(lambda *a, s=slot: s())
+        menu.exec(self.thumb_list.viewport().mapToGlobal(pos))
+
+    def _after_page_change(self, page=None):
+        self.search_hits = {}
+        self._cache_page_sizes()
+        self.render_all()
+        self._rebuild_thumb_items()
+        self.page_spin.setRange(1, max(1, self.page_count()))
+        if page is not None and self.page_count():
+            self.goto_page(min(max(0, page), self.page_count() - 1))
+        st = self._tab_states[self._active_tab]
+        st.page_sizes = list(self._page_sizes)
+        st.page = self.current_page()
+        self._update_page_label()
+        self._update_undo_actions()
+
+    def move_page(self, delta):
+        if not self._need_doc() or self.page_count() < 2:
+            return
+        idx = self.current_page()
+        new = idx + int(delta)
+        if new < 0 or new >= self.page_count() or new == idx:
+            return
+        try:
+            self._push_undo()
+            self.doc.move_page(idx, new)
+            self._mark_dirty()
+            self._after_page_change(new)
+            self.status.showMessage(i18n.tr("page_moved"), 3000)
+        except Exception as e:
+            self._error(str(e))
+
+    def duplicate_page(self):
+        if not self._need_doc():
+            return
+        idx = self.current_page()
+        try:
+            self._push_undo()
+            src = fitz.open()
+            try:
+                src.insert_pdf(self.doc, from_page=idx, to_page=idx)
+                self.doc.insert_pdf(src, start_at=idx + 1)
+            finally:
+                src.close()
+            self._mark_dirty()
+            self._after_page_change(idx + 1)
+            self.status.showMessage(i18n.tr("page_duplicated"), 3000)
+        except Exception as e:
+            self._error(str(e))
+
+    def insert_blank_page(self):
+        if not self._need_doc():
+            return
+        idx = self.current_page()
+        try:
+            rect = self.doc[idx].rect
+            self._push_undo()
+            self.doc.new_page(pno=idx + 1, width=rect.width,
+                              height=rect.height)
+            self._mark_dirty()
+            self._after_page_change(idx + 1)
+            self.status.showMessage(i18n.tr("blank_page_added"), 3000)
+        except Exception as e:
+            self._error(str(e))
+
+    def extract_current_page(self):
+        if not self._need_doc():
+            return
+        idx = self.current_page()
+        out = self._out_save_path("page_%d.pdf" % (idx + 1))
+        if not out:
+            return
+        try:
+            out_doc = fitz.open()
+            try:
+                out_doc.insert_pdf(self.doc, from_page=idx, to_page=idx)
+                out_doc.save(out, garbage=3, deflate=True)
+            finally:
+                out_doc.close()
+            self._remember_dir(out)
+            self._info("page_extracted")
+        except Exception as e:
+            self._error(str(e))
+
     def fill_forms(self):
         if not self._need_doc():
             return
         dlg = FormsDialog(self.doc, self)
         if dialog_exec(dlg) == QDialog.Accepted:
             try:
+                self._push_undo()
                 changed = dlg.apply_values(self.doc)
                 if changed:
                     self._mark_dirty()
@@ -2024,21 +2577,54 @@ class MainWindow(QMainWindow):
             import pytesseract  # noqa: F401
         except ImportError:
             QMessageBox.warning(self, i18n.tr("ocr"),
-                                i18n.tr("ocr_not_installed"))
+                                i18n.tr("ocr_install_help"))
             return
-        langs = list(pdf_ops.OCR_LANG_CODES.values())
+        cmd = pdf_ops.configure_tesseract()
+        if not cmd:
+            QMessageBox.warning(self, i18n.tr("ocr"),
+                                i18n.tr("ocr_install_help"))
+            return
+        installed = pdf_ops.ocr_installed_languages()
+        if not installed:
+            QMessageBox.warning(self, i18n.tr("ocr"),
+                                i18n.tr("ocr_install_help"))
+            return
+        self.status.showMessage(cmd, 4000)
+
+        # اللغات المهمة لهذا البرنامج: عربية + فرنسية + إنجليزية
+        wanted = [c for c in ("ara", "fra", "eng") if c in installed]
+        missing = [c for c in ("ara", "fra", "eng") if c not in installed]
+        if missing:
+            QMessageBox.warning(
+                self, i18n.tr("ocr"),
+                i18n.tr("ocr_missing_lang", ", ".join(missing)))
+
+        choices = []
+        if wanted:
+            choices.append((i18n.tr("ocr_auto") + " (" + "+".join(wanted) + ")",
+                            "+".join(wanted)))
+        for code in sorted(installed):
+            name = pdf_ops.OCR_LANG_CODES.get(code, code)
+            choices.append(("%s (%s)" % (name, code), code))
+        if not choices:
+            QMessageBox.warning(self, i18n.tr("ocr"),
+                                i18n.tr("ocr_no_langs"))
+            return
+
+        labels = [label for label, _code in choices]
+        default = 0  # الخيار المشترك أولاً (عربي + فرنسي + إنجليزي)
         lang_name, ok = QInputDialog.getItem(
-            self, i18n.tr("ocr"), i18n.tr("ocr_lang"), langs, 0, False)
+            self, i18n.tr("ocr"), i18n.tr("ocr_lang"), labels, default, False)
         if not ok:
             return
-        code = next(k for k, v in pdf_ops.OCR_LANG_CODES.items()
-                    if v == lang_name)
+        code = next(c for label, c in choices if label == lang_name)
         out = self._out_save_path("ocr.pdf")
         if not out:
             return
         try:
             with self._busy(i18n.tr("ocr")):
-                pdf_ops.ocr_pdf(self.file_path, out, code)
+                pdf_ops.ocr_pdf(self.file_path, out, code, dpi=300, psm=3)
+            self._remember_dir(out)
             self._info("ocr_done")
         except Exception as e:
             self._error(str(e))
@@ -2046,6 +2632,45 @@ class MainWindow(QMainWindow):
     # ------------------------------------------------------------------
     # اللغة والمساعدة
     # ------------------------------------------------------------------
+    # ------------------------------------------------------------------
+    # الوضع الليلي
+    # ------------------------------------------------------------------
+    def _toggle_dark(self):
+        act = getattr(self, "act_dark", None)
+        self.set_dark_mode(bool(act and act.isChecked()))
+
+    def set_dark_mode(self, dark, persist=True):
+        self.dark_mode = bool(dark)
+        set_dark(self.dark_mode)
+        app = QApplication.instance()
+        if app is not None:
+            app.setStyleSheet(build_qss(self.dark_mode))
+        self._refresh_icons()
+        if hasattr(self, "home"):
+            self.home.set_recent(self.recent)
+        act = getattr(self, "act_dark", None)
+        if act is not None and act.isChecked() != self.dark_mode:
+            act.blockSignals(True)
+            act.setChecked(self.dark_mode)
+            act.blockSignals(False)
+        if persist:
+            self.settings.setValue("dark_mode", self.dark_mode)
+            self.status.showMessage(
+                i18n.tr("dark_mode_on" if self.dark_mode
+                        else "dark_mode_off"), 2500)
+
+    def _refresh_icons(self):
+        for act in self.findChildren(QAction):
+            name = act.property("icon_name")
+            if name:
+                act.setIcon(theme_icon(
+                    name, 26, None, bool(act.property("icon_mirror"))))
+        for btn, name in ((getattr(self, "page_menu_btn", None), "page"),
+                          (getattr(self, "file_menu_btn", None), "sliders"),
+                          (getattr(self, "new_tab_btn", None), "plus")):
+            if btn is not None:
+                btn.setIcon(theme_icon(name, 26))
+
     def change_language(self, code):
         i18n.set_language(code)
         self.settings.setValue("language", code)
@@ -2079,7 +2704,7 @@ class MainWindow(QMainWindow):
         pdfs = [p for p in paths if p.lower().endswith(".pdf")]
         images = [p for p in paths if p.lower().endswith(IMG_EXTS)]
         if len(pdfs) == 1:
-            self.load_file(pdfs[0])
+            self.load_file(pdfs[0], new_tab=True)
         elif len(pdfs) > 1:
             self._merge_paths(pdfs)
         elif images:
@@ -2148,15 +2773,21 @@ class MainWindow(QMainWindow):
             self._schedule_refit()
 
     def closeEvent(self, ev):
-        if not self._confirm_discard():
-            ev.ignore()
-            return
+        # اسأل عن كل تبويب فيه تعديلات غير محفوظة
+        for i, st in enumerate(self._tab_states):
+            if st.doc is not None and st.dirty:
+                self._activate_tab(i)
+                if not self._confirm_discard():
+                    ev.ignore()
+                    return
         self.settings.setValue("geometry", self.saveGeometry())
         self.settings.setValue("sidebar_visible", self._sidebar_user_visible)
-        if self.doc:
-            try:
-                self.doc.close()
-            except Exception:
-                pass
-            self.doc = None
+        for st in self._tab_states:
+            if st.doc is not None:
+                try:
+                    st.doc.close()
+                except Exception:
+                    pass
+                st.doc = None
+        self.doc = None
         ev.accept()

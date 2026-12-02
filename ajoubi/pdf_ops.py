@@ -7,6 +7,7 @@
 """
 
 import os
+import shutil
 
 try:
     import pymupdf as fitz  # PyMuPDF >= 2.0
@@ -251,25 +252,73 @@ OCR_LANG_CODES = {
 }
 
 
-def ocr_pdf(src_path, out_path, lang_code):
-    """إنشاء PDF قابل للبحث عبر Tesseract"""
+def configure_tesseract():
+    """اكتشاف tesseract.exe تلقائياً دون فرض تثبيت أو مسار ثابت."""
+    try:
+        import pytesseract
+    except ImportError:
+        return None
+    current = getattr(pytesseract.pytesseract, "tesseract_cmd", "")
+    if current and os.path.isfile(current):
+        return current
+    found = shutil.which("tesseract")
+    candidates = [
+        os.path.join(os.environ.get("LOCALAPPDATA", ""),
+                     "Programs", "Tesseract-OCR", "tesseract.exe"),
+        os.path.join(os.environ.get("ProgramFiles", ""),
+                     "Tesseract-OCR", "tesseract.exe"),
+        os.path.join(os.environ.get("ProgramFiles(x86)", ""),
+                     "Tesseract-OCR", "tesseract.exe"),
+        r"C:\Tesseract-OCR\tesseract.exe",
+    ]
+    for path in candidates:
+        if path and os.path.isfile(path):
+            found = path
+            break
+    if found:
+        pytesseract.pytesseract.tesseract_cmd = found
+    return found
+
+
+def ocr_installed_languages():
+    """حزم لغات Tesseract المثبّتة محلياً (تعمل دون إنترنت)."""
+    try:
+        import pytesseract
+    except ImportError:
+        return set()
+    configure_tesseract()
+    try:
+        return set(pytesseract.get_languages(config=""))
+    except Exception:
+        return set()
+
+
+def ocr_pdf(src_path, out_path, lang_code, dpi=300, psm=3):
+    """إنشاء PDF قابل للبحث عبر Tesseract (محلي بالكامل، دون إنترنت).
+
+    dpi=300 يعطي دقة أفضل للعربية والفرنسية، وpsm=3 يفهم تخطيط الصفحة
+    العادي. تُحفظ كل صفحة كطبقة نصية فوق صورتها الأصلية.
+    """
     from PIL import Image
     import pytesseract
 
+    configure_tesseract()
+    config = "--oem 3 --psm %d" % int(psm)
     doc = fitz.open(src_path)
     out_doc = fitz.open()
     try:
         for page in doc:
-            pix = page.get_pixmap(dpi=200)
+            pix = page.get_pixmap(dpi=dpi)
             img = Image.frombytes("RGB", [pix.width, pix.height], pix.samples)
             pix = None
-            pdf_bytes = pytesseract.image_to_pdf_or_hocr(img, lang=lang_code)
+            pdf_bytes = pytesseract.image_to_pdf_or_hocr(
+                img, lang=lang_code, config=config, extension="pdf")
             tmp = fitz.open("pdf", pdf_bytes)
             try:
                 out_doc.insert_pdf(tmp)
             finally:
                 tmp.close()
-        out_doc.save(out_path)
+        out_doc.save(out_path, garbage=3, deflate=True)
     finally:
         out_doc.close()
         doc.close()

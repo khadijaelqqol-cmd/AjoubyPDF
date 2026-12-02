@@ -9,7 +9,7 @@ from ajoubi.qt_compat import (
     app_icon_path,
 )
 from ajoubi import i18n, APP_NAME, ORG_NAME
-from ajoubi.theme import build_qss
+from ajoubi.theme import build_qss, set_dark
 from ajoubi.main_window import MainWindow
 
 
@@ -57,7 +57,13 @@ def main():
     app.setOrganizationName(ORG_NAME)
     # نمط Fusion يعطي مظهراً متطابقاً على ويندوز 7 و10 و11
     app.setStyle("Fusion")
-    app.setStyleSheet(build_qss())
+
+    # استرجاع الإعدادات (اللغة + الوضع الليلي)
+    settings = QSettings(ORG_NAME, APP_NAME)
+    dark = str(settings.value("dark_mode", False)).strip().lower() in (
+        "true", "1", "yes", "on")
+    set_dark(dark)
+    app.setStyleSheet(build_qss(dark))
 
     # أيقونة البرنامج
     icon_path = app_icon_path()
@@ -65,7 +71,6 @@ def main():
         app.setWindowIcon(QIcon(icon_path))
 
     # استرجاع اللغة المحفوظة أو اللغة التي اختارها المستخدم أثناء التثبيت
-    settings = QSettings(ORG_NAME, APP_NAME)
     lang = initial_language(settings)
     i18n.set_language(lang)
 

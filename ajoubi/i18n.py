@@ -4,6 +4,7 @@
 from .translations_1 import PART1
 from .translations_2 import PART2
 from .translations_ui import UI_TRANSLATIONS
+from .translations_extra import EXTRA
 
 # ملاحظة: بدون إيموجي الأعلام لأن ويندوز لا يدعمها (تظهر حروفاً مثل SA/GB)
 LANGUAGES = {
@@ -38,7 +39,7 @@ def _merge(*layers):
     return out
 
 
-TRANSLATIONS = _merge(PART1, PART2, UI_TRANSLATIONS)
+TRANSLATIONS = _merge(PART1, PART2, UI_TRANSLATIONS, EXTRA)
 
 _current = "ar"
 

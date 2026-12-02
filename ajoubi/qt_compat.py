@@ -8,6 +8,7 @@ try:
 
     from PySide6.QtCore import (
         Qt, QSettings, QRectF, QSize, QPointF, QTimer, QUrl, QEvent,
+        QThread, Signal,
     )
     from PySide6.QtGui import (
         QAction, QActionGroup, QImage, QPixmap, QPainter, QColor, QKeySequence,
@@ -20,7 +21,7 @@ try:
         QToolButton, QSizePolicy, QSplitter, QDialog, QDialogButtonBox,
         QRadioButton, QTableWidget, QTableWidgetItem, QHeaderView, QButtonGroup,
         QPushButton, QTextBrowser, QFrame, QMenu, QComboBox, QListView,
-        QAbstractItemView,
+        QAbstractItemView, QTabBar, QCheckBox,
     )
 
     def app_exec(app):
@@ -36,6 +37,7 @@ except ImportError:
 
     from PySide2.QtCore import (
         Qt, QSettings, QRectF, QSize, QPointF, QTimer, QUrl, QEvent,
+        QThread, Signal,
     )
     from PySide2.QtGui import (
         QImage, QPixmap, QPainter, QColor, QKeySequence, QIcon, QPixmapCache,
@@ -48,7 +50,7 @@ except ImportError:
         QToolButton, QSizePolicy, QSplitter, QDialog, QDialogButtonBox,
         QRadioButton, QTableWidget, QTableWidgetItem, QHeaderView, QButtonGroup,
         QPushButton, QTextBrowser, QFrame, QMenu, QComboBox, QListView,
-        QAbstractItemView,
+        QAbstractItemView, QTabBar, QCheckBox,
         QAction, QActionGroup,  # في Qt5 هذه في QtWidgets
     )
 
