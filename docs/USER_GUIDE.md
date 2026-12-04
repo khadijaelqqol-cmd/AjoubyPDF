@@ -63,7 +63,7 @@ Great for a quick signature or for circling something important.
 
 “Text” tool: pick it, click the page, type your text and choose a font size. Arabic and right-to-left text are supported correctly.
 
-“Signature” tool: choose a signature image (transparent PNG), then click the page to place it. The aspect ratio is preserved.
+“Signature” tool: choose a signature image (transparent PNG), then click the page to place it. The aspect ratio is preserved. This inserts a **picture into the PDF**; it is not a verified digital signature and has no certificate or cryptographic proof.
 
 > 💡 Tip: photograph your signature on white paper, then remove the background with any free tool to get a transparent PNG.
 
@@ -113,7 +113,7 @@ From the “File” menu you can:
 - Turn images into a PDF.
 - OCR a scanned file (requires Tesseract).
 
-> 💡 Word and Excel export copies the text only; complex images and layout may not carry over.
+> 💡 Word and Excel export copies the text only; complex images, tables and layout are not guaranteed to carry over. Excel puts each text line in one cell rather than rebuilding the table structure.
 
 ## 11. Search and change language
 

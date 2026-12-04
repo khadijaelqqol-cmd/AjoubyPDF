@@ -4,7 +4,7 @@
 
 A lightweight Windows desktop PDF reader and editor in the spirit of Adobe Acrobat, with a simple, child-friendly interface, full RTL support, and **19 languages**.
 
-`Version 1.4.0` · `Windows 7 / 8 / 10 / 11 (64-bit)` · `19 languages` · `Arabic RTL`
+`Version 1.4.1` · `Windows 7 / 8 / 10 / 11 (64-bit)` · `19 languages` · `Arabic RTL`
 
 ---
 
@@ -20,8 +20,9 @@ A lightweight Windows desktop PDF reader and editor in the spirit of Adobe Acrob
 - **Not sure which one?** Windows 10/11 → `win10`. Windows 7/8 → `win7`.
 - **Windows 7** requires Service Pack 1 and [KB2999226](https://support.microsoft.com/help/2999226) (Universal C Runtime).
 - **Windows XP is not supported.**
-- The installers are not code-signed yet, so **SmartScreen** may warn you: click **More info** → **Run anyway**.
-- Verify your download with [SHA256SUMS.txt](release/SHA256SUMS.txt).
+- The current installers are **not code-signed** (no signing certificate), so **SmartScreen** may warn you: click **More info** → **Run anyway**.
+- Verify every release file with [SHA256SUMS.txt](release/SHA256SUMS.txt), or run
+  `python scripts\release_security.py verify`.
 
 Step-by-step: [Install guide](docs/INSTALL.en.md) · [دليل التثبيت بالعربية](docs/INSTALL.md)
 
@@ -44,14 +45,14 @@ Step-by-step: [Install guide](docs/INSTALL.en.md) · [دليل التثبيت ب
 
 ---
 
-## What's new in 1.4.0
+## What's new in 1.4.1
 
-- **Multiple tabs**: open several PDFs in one window, each keeping its own page, zoom and search state (`Ctrl+T` for a new tab).
-- **Undo/Redo** (`Ctrl+Z` / `Ctrl+Y`) for rotating, deleting and inserting pages, annotations and forms.
-- **Expanded page tools**: move a page up/down, duplicate it, insert a blank page, extract the current page, plus a thumbnail context menu.
-- **Full dark mode** saved between sessions, with theme-aware icons.
-- **Better offline OCR**: Arabic+French+English together, 300 DPI, and local Tesseract language-pack detection.
-- **Smarter library search**: ignores Arabic diacritics/hamza/taa-marbuta differences and supports multiple words across name, path and category.
+- **Undo/Redo fix**: one shared memory budget for both stacks per document; old snapshots are freed at the limit and the current document state is always preserved. A failed snapshot load restores the history instead of losing it.
+- **Safer tabs**: search text, results, current page and zoom are restored per tab, with no document data leaking between tabs.
+- **Clearer, safer OCR**: verifies Tesseract and the `ara`, `fra`, `eng` packs, explains missing packs, fails safely without closing the app, stays offline, and preserves Arabic RTL text.
+- **Release security**: SHA-256 for every release asset, a verification tool, and optional EXE signing support. Current files are unsigned.
+- **Clear limits**: Word/Excel export is text-only and does not guarantee layout or tables; the signature tool inserts an image into the PDF and is not a verified digital signature.
+- **New tests** for tabs, search restore, undo/redo on large PDFs, save/reopen, page tools, annotations, OCR, and release integrity.
 
 Full history: [CHANGELOG.md](CHANGELOG.md)
 
@@ -62,10 +63,10 @@ Full history: [CHANGELOG.md](CHANGELOG.md)
 - **Read**: zoom, fit width/page, page navigation, thumbnails, in-document search with highlighted hits.
 - **Library**: a local PDF library with thumbnails, name search, categories, favorites, sorting, grid/list views, and opening files in the reader. Only original paths are stored.
 - **Edit**: highlight text, sticky notes, freehand drawing, add text (**correct Arabic shaping and RTL via insert_htmlbox**), insert/delete/rotate pages, fill forms.
-- **Sign**: insert a transparent PNG signature at a sensible size while keeping its aspect ratio.
+- **Sign**: insert a transparent PNG signature at a sensible size while keeping its aspect ratio. This is a **signature image inside the PDF**, not a verified or certificate-backed digital signature.
 - **File tools**: merge, split (every N pages or ranges), compress, password-protect (AES-256), remove protection.
-- **Convert**: pages to PNG/JPG, text export, **Word and Excel export**, images to PDF.
-- **OCR**: turn scanned documents into searchable PDFs (requires Tesseract).
+- **Convert**: pages to PNG/JPG, text export, **basic text export to Word and Excel**, images to PDF. Complex layout, images and tables are not guaranteed to be preserved.
+- **OCR**: turn scanned documents into searchable PDFs locally (requires Tesseract and its language packs). No document is uploaded to an online service.
 
 ---
 
@@ -141,19 +142,35 @@ scripts\build_installers.bat
 - `build_win7.bat` → `dist\AjoubyPDF_win7\AjoubyPDF_win7.exe`
 - `build_installers.bat` → `dist\installers\` (requires [Inno Setup 6](https://jrsoftware.org/isdl.php))
 
-Prepare release assets and SHA-256 checksums:
-
-```bat
-python scripts\package_release.py
-```
-
 Create a clean source archive for uploading through the GitHub website:
 
 ```bat
 python scripts\make_source_zip.py
 ```
 
-Output: `dist\AjoubyPDF-1.4.0-source.zip` - see [release/README.md](release/README.md).
+Prepare release assets and SHA-256 checksums for every file (including the
+source archive when present), then verify them:
+
+```bat
+python scripts\package_release.py
+python scripts\release_security.py verify
+```
+
+`package_release.py` refuses installers whose Windows `ProductVersion` does
+not match the application version, so an old build cannot be published as
+1.4.1.
+
+Optional signing requires a real certificate; without one the files stay
+unsigned:
+
+```bat
+set AJOUBY_SIGN_CERT=C:\secure\ajouby.pfx
+set AJOUBY_SIGN_PASSWORD=...
+python scripts\release_security.py status
+python scripts\release_security.py sign release\installers\*.exe
+```
+
+Output: `dist\AjoubyPDF-1.4.1-source.zip` - see [release/README.md](release/README.md).
 
 ---
 
@@ -184,6 +201,11 @@ python tests/test_ui_home.py
 python tests/test_library.py
 python tests/test_lazy.py
 python tests/test_word_excel.py
+python tests/test_tabs_undo.py
+python tests/test_tabs_state.py
+python tests/test_ocr.py
+python tests/test_release_security.py
+python tests/test_version_consistency.py
 python tests/test_language.py
 python tests/test_installer_languages.py
 ```
@@ -192,8 +214,9 @@ python tests/test_installer_languages.py
 
 ## Notes
 
-- **Antivirus** software may flag PyInstaller executables — add the install folder to your exclusions if that happens. The app is not code-signed yet.
-- **OCR** requires [Tesseract](https://github.com/UB-Mannheim/tesseract/wiki) on `PATH`.
+- **Antivirus** software may flag PyInstaller executables — add the install folder to your exclusions if that happens. The current app is not code-signed.
+- **OCR** requires [Tesseract](https://github.com/UB-Mannheim/tesseract/wiki) plus the `ara`, `fra` and `eng` traineddata packs, installed locally and available on `PATH` (or configured explicitly). It runs offline and never uploads documents.
+- **Code signing** is not enabled in the current installers. `release_security.py` only signs when a real certificate is supplied and never labels an unsigned file as signed.
 - Password-protected PDFs ask for the password once and are saved with the same protection.
 - **Memory**: lazy page and thumbnail rendering, with a 12-megapixel zoom cap. A 500-page document measured around 140 MB total, about 110 MB of which is the Qt engine itself.
 
@@ -211,4 +234,4 @@ python tests/test_installer_languages.py
 
 ---
 
-Made with ❤️ — **Ajouby PDF** 1.4.0
+Made with ❤️ — **Ajouby PDF** 1.4.1

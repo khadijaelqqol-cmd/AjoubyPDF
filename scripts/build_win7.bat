@@ -18,6 +18,7 @@ echo [1/2] Running PyInstaller with Python 3.8...
 %PY% -m PyInstaller --noconfirm --clean --windowed ^
   --name AjoubyPDF_win7 ^
   --icon "assets\ajouby.ico" ^
+  --version-file "assets\version_win7.txt" ^
   --add-data "assets\ajouby.ico;assets" ^
   --add-data "assets\ajouby.png;assets" ^
   --hidden-import fitz --hidden-import pymupdf ^

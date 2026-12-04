@@ -16,6 +16,7 @@ echo [1/2] Running PyInstaller...
 %PY% -m PyInstaller --noconfirm --clean --windowed ^
   --name AjoubyPDF ^
   --icon "assets\ajouby.ico" ^
+  --version-file "assets\version_win10.txt" ^
   --add-data "assets\ajouby.ico;assets" ^
   --add-data "assets\ajouby.png;assets" ^
   --hidden-import pymupdf --hidden-import docx --hidden-import openpyxl ^

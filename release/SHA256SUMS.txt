@@ -1,2 +1,6 @@
-9a3278c1ebc3585e91cd06148b2d2ca2628154edeefac82e9d1be21070a46a88  AjoubyPDF_Setup_win10.exe
-6eb938d112876aede7eced0e0fc19fed95d2bb669215a4a04fddc2a52ce701ef  AjoubyPDF_Setup_win7.exe
+# Ajouby PDF release checksums (SHA-256).
+# Verify with: python scripts/release_security.py verify
+# The installer EXEs are unsigned unless a real certificate was used.
+ff028c428f15ac59cd1c396843372633adc8b833de9b2fbf6345f0b80b0dc230  AjoubyPDF-1.4.1-source.zip
+78a1b92e1d8272fb6165e1aa349a4ff919907de609e4c5bacb18c45277faf765  installers/AjoubyPDF_Setup_win10.exe
+83e0a9d6ab1c16c067de202aa0bb740b49154fa3a9e2b7cb712bf8839d59be80  installers/AjoubyPDF_Setup_win7.exe

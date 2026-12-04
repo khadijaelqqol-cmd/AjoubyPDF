@@ -31,6 +31,9 @@ SKIP_DIRS = {".git", "build", "dist", "Python38", "__pycache__",
 SKIP_FILES = ("*.pyc", "*.pyo", "*.spec", "*.log", ".DS_Store",
               "Thumbs.db", "Desktop.ini", "~$*")
 SKIP_PREFIXES = ("release/installers/",)
+# Generated release metadata must not be embedded in the source archive: its
+# hashes describe binaries that are not inside the archive.
+SKIP_RELATIVE = {"release/SHA256SUMS.txt"}
 
 
 def app_version() -> str:
@@ -42,8 +45,14 @@ def app_version() -> str:
 def wanted(relative: str, name: str) -> bool:
     if any(fnmatch.fnmatch(name, pattern) for pattern in SKIP_FILES):
         return False
+    if relative in SKIP_RELATIVE:
+        return False
     if relative.startswith(SKIP_PREFIXES):
         return not name.lower().endswith((".exe", ".zip"))
+    # Never embed release archives/binaries (including a previous source zip)
+    # inside the new source archive.
+    if relative.startswith("release/") and name.lower().endswith((".exe", ".zip")):
+        return False
     return True
 
 

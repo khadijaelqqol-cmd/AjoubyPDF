@@ -1,5 +1,46 @@
 # سجل التغييرات / Changelog
 
+## 1.4.1 — 2026-12-03
+
+### العربية
+
+- **إصلاح التراجع/الإعادة:** ميزانية ذاكرة واحدة لقائمتي Undo وRedo لكل
+  مستند، وتحرير أقدم اللقطات عند تجاوز الحد، مع عدم حذف حالة المستند الحالية.
+  إذا فشل تحميل لقطة تُستعاد القوائم كما كانت بدلاً من فقدان السجل.
+- **تحسين التبويبات:** حفظ واستعادة نص البحث ونتائجه والصفحة الحالية والتكبير
+  لكل تبويب، وعدم اختلاط بيانات المستندات عند التبديل أو الإغلاق.
+- **OCR:** التحقق من Tesseract وحزم `ara` و`fra` و`eng`، ورسالة واضحة عند
+  غياب أي حزمة، وفشل آمن دون إغلاق البرنامج، مع بقاء المعالجة محلية فقط
+  ودعم نصوص عربية RTL.
+- **الأمان:** بيان SHA-256 يغطي كل ملفات الإصدار، أداة تحقق، ودعم اختياري
+  لتوقيع EXE عند توفر شهادة حقيقية. الملفات الحالية **غير موقعة** ولا يُدّعى
+  خلاف ذلك.
+- **توضيح الحدود:** تحويل Word/Excel يصدّر النص فقط ولا يضمن التنسيق أو
+  الجداول المعقّدة، وأداة التوقيع تدرج صورة داخل PDF وليست توقيعاً رقمياً
+  موثقاً.
+- **الاختبارات:** اختبارات للتبويبات، Undo/Redo على ملفات كبيرة، الحفظ
+  وإعادة الفتح، الصفحات، التعليقات، البحث، OCR، وسلامة الإصدار.
+
+### English
+
+- **Undo/Redo fix:** one shared memory budget for both stacks per document,
+  oldest snapshots are freed when the limit is exceeded, and the current
+  document state is never discarded. A failed snapshot load restores the
+  stacks instead of losing history.
+- **Tab improvements:** search text, results, current page and zoom are saved
+  and restored per tab; document data no longer leaks between tabs.
+- **OCR:** detects Tesseract and the `ara`, `fra`, `eng` packs, shows a clear
+  message for missing packs, fails safely without closing the app, stays fully
+  offline, and preserves Arabic RTL text output.
+- **Security:** SHA-256 manifest covers every release asset, includes a
+  verification tool, and optional EXE signing support. Current installers are
+  **unsigned** and are not described as signed.
+- **Clearer limits:** Word/Excel export is text-only and does not guarantee
+  complex layout or tables; the signature tool inserts an image into the PDF
+  and is not a verified digital signature.
+- **Tests:** tabs, undo/redo on large PDFs, save/reopen, page tools,
+  annotations, search, OCR, and release integrity.
+
 ## 1.4.0 — 2026-12-01
 
 ### العربية

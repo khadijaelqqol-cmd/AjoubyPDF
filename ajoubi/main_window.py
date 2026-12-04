@@ -386,11 +386,13 @@ class _TabState:
         self.zoom_mode = "fit_width"
         self.password = password
         self.search_hits = {}
+        self.search_text = ""
         self.page_sizes = []
         self.page = 0
         self.undo = []
         self.redo = []
         self.undo_bytes = 0
+        self.redo_bytes = 0
 
     def reset(self, doc, file_path, password=None):
         self.doc = doc
@@ -400,11 +402,13 @@ class _TabState:
         self.zoom_mode = "fit_width"
         self.password = password
         self.search_hits = {}
+        self.search_text = ""
         self.page_sizes = []
         self.page = 0
         self.undo = []
         self.redo = []
         self.undo_bytes = 0
+        self.redo_bytes = 0
 
 
 class MainWindow(QMainWindow):
@@ -505,7 +509,9 @@ class MainWindow(QMainWindow):
         st.zoom = self.zoom
         st.zoom_mode = self.zoom_mode
         st.password = self._password
-        st.search_hits = self.search_hits
+        st.search_hits = dict(self.search_hits)
+        if hasattr(self, "find_edit"):
+            st.search_text = self.find_edit.text()
         st.page_sizes = list(self._page_sizes)
         st.page = self.current_page()
 
@@ -542,7 +548,7 @@ class MainWindow(QMainWindow):
             self.zoom = st.zoom
             self.zoom_mode = st.zoom_mode
             self._password = st.password
-            self.search_hits = st.search_hits
+            self.search_hits = dict(st.search_hits)
             self._page_sizes = list(st.page_sizes)
             self._thumb_cache = {}
             self._thumb_loaded = set()
@@ -563,7 +569,7 @@ class MainWindow(QMainWindow):
                 self.page_spin.blockSignals(False)
             if hasattr(self, "find_edit"):
                 self.find_edit.blockSignals(True)
-                self.find_edit.setText("")
+                self.find_edit.setText(st.search_text)
                 self.find_edit.blockSignals(False)
             self._update_title()
             self._update_page_label()
@@ -930,10 +936,14 @@ class MainWindow(QMainWindow):
                           "images", needs_file=True)
         self._menu_action(m_file, "export_text", self.export_text, "text",
                           needs_file=True)
-        self._menu_action(m_file, "export_word", self.export_word, "export",
-                          needs_file=True)
-        self._menu_action(m_file, "export_excel", self.export_excel, "export",
-                          needs_file=True)
+        act_word = self._menu_action(
+            m_file, "export_word", self.export_word, "export",
+            needs_file=True)
+        act_word.setToolTip(i18n.tr("export_word_hint"))
+        act_excel = self._menu_action(
+            m_file, "export_excel", self.export_excel, "export",
+            needs_file=True)
+        act_excel.setToolTip(i18n.tr("export_excel_hint"))
         self._menu_action(m_file, "images_to_pdf", self.images_to_pdf, "images")
         m_file.addSeparator()
         self._menu_action(m_file, "exit", self.close, "close",
@@ -1097,11 +1107,17 @@ class MainWindow(QMainWindow):
             ("export_images", "images", self.export_images, "file"),
             ("export_word", "export", self.export_word, "file"),
         )
+        hints = {
+            "export_word": "export_word_hint",
+            "ocr": "ocr_offline",
+        }
         for key, icon_name, slot, req in entries:
             act = QAction(theme_icon(icon_name), i18n.tr(key), self.file_menu)
             act.setProperty("icon_name", icon_name)
             if req:
                 act.setData(req)
+            if key in hints:
+                act.setToolTip(i18n.tr(hints[key]))
             act.triggered.connect(lambda *a, s=slot: s())
             self.file_menu.addAction(act)
         self.file_menu_btn.setText(i18n.tr("file_tools"))
@@ -1119,6 +1135,9 @@ class MainWindow(QMainWindow):
         self.act_sidebar.setToolTip(i18n.tr("sidebar_toggle"))
         self.find_edit.setPlaceholderText(i18n.tr("find"))
         self.find_edit.setToolTip(i18n.tr("find"))
+        sign_act = getattr(self, "tool_actions", {}).get("sign")
+        if sign_act is not None:
+            sign_act.setToolTip(i18n.tr("signature_hint"))
         self.page_menu_btn.setToolTip(i18n.tr("page_tools"))
         self.file_menu_btn.setToolTip(i18n.tr("file_tools"))
         self.new_tab_btn.setToolTip(i18n.tr("tab_new"))
@@ -1400,11 +1419,13 @@ class MainWindow(QMainWindow):
         st.zoom = self.zoom
         st.zoom_mode = self.zoom_mode
         st.search_hits = {}
+        st.search_text = ""
         st.page_sizes = list(self._page_sizes)
         st.page = 0
         st.undo = []
         st.redo = []
         st.undo_bytes = 0
+        st.redo_bytes = 0
         self._update_tab_titles()
         self._update_tab_strip_visibility()
         self._update_undo_actions()
@@ -1507,6 +1528,26 @@ class MainWindow(QMainWindow):
         except Exception:
             return None
 
+    def _history_bytes(self, st):
+        """إجمالي بايتات لقطات التراجع والإعادة للمستند نفسه."""
+        return st.undo_bytes + st.redo_bytes
+
+    def _trim_history(self, st):
+        """يفرض ميزانية واحدة على قائمتي Undo وRedo معاً.
+
+        تُحذف أقدم لقطة تراجع أولاً. أما لقطات الإعادة فتُحذف الأبعد عن
+        الحالة الحالية أولاً (بداية القائمة) حتى تبقى خطوات Ctrl+Y التالية
+        متسلسلة، ولا تُحذف أبداً بيانات المستند الحالية نفسها.
+        """
+        while st.undo and (len(st.undo) > UNDO_LIMIT or
+                           self._history_bytes(st) > self.undo_max_bytes):
+            old = st.undo.pop(0)
+            st.undo_bytes = max(0, st.undo_bytes - len(old[0]))
+        while st.redo and (len(st.redo) > UNDO_LIMIT or
+                           self._history_bytes(st) > self.undo_max_bytes):
+            old = st.redo.pop(0)
+            st.redo_bytes = max(0, st.redo_bytes - len(old[0]))
+
     def _push_undo(self):
         if not self.doc:
             return
@@ -1516,11 +1557,10 @@ class MainWindow(QMainWindow):
         st = self._tab_states[self._active_tab]
         st.undo.append((data, self.current_page()))
         st.undo_bytes += len(data)
-        while st.undo and (len(st.undo) > UNDO_LIMIT or
-                           st.undo_bytes > self.undo_max_bytes):
-            old = st.undo.pop(0)
-            st.undo_bytes -= len(old[0])
+        # أي تعديل جديد يلغي فرع الإعادة بالكامل ويحرر ذاكرته فوراً.
         st.redo.clear()
+        st.redo_bytes = 0
+        self._trim_history(st)
         self._update_undo_actions()
 
     def _update_undo_actions(self):
@@ -1576,9 +1616,7 @@ class MainWindow(QMainWindow):
         self.undo_max_bytes = self.undo_max_mb * 1024 * 1024
         self.settings.setValue("undo_max_mb", self.undo_max_mb)
         for st in self._tab_states:
-            while st.undo and st.undo_bytes > self.undo_max_bytes:
-                old = st.undo.pop(0)
-                st.undo_bytes -= len(old[0])
+            self._trim_history(st)
         self._update_undo_actions()
         self.status.showMessage(
             i18n.tr("undo_memory_set", self.undo_max_mb), 3500)
@@ -1591,10 +1629,23 @@ class MainWindow(QMainWindow):
             return
         current = self._doc_bytes()
         data, page = st.undo.pop()
-        st.undo_bytes -= len(data)
+        st.undo_bytes = max(0, st.undo_bytes - len(data))
+        moved = None
         if current is not None:
-            st.redo.append((current, self.current_page()))
-        self._load_doc_bytes(data, page)
+            moved = (current, self.current_page())
+            st.redo.append(moved)
+            st.redo_bytes += len(current)
+        if not self._load_doc_bytes(data, page):
+            # فشل تحميل اللقطة: أعد القوائم كما كانت حتى لا يضيع أي سجل.
+            if moved is not None:
+                st.redo.pop()
+                st.redo_bytes = max(0, st.redo_bytes - len(moved[0]))
+            st.undo.append((data, page))
+            st.undo_bytes += len(data)
+            self._update_undo_actions()
+            return
+        self._trim_history(st)
+        self._update_undo_actions()
         self.status.showMessage(i18n.tr("undo_done"), 2500)
 
     def redo(self):
@@ -1605,14 +1656,22 @@ class MainWindow(QMainWindow):
             return
         current = self._doc_bytes()
         data, page = st.redo.pop()
+        st.redo_bytes = max(0, st.redo_bytes - len(data))
+        moved = None
         if current is not None:
-            st.undo.append((current, self.current_page()))
+            moved = (current, self.current_page())
+            st.undo.append(moved)
             st.undo_bytes += len(current)
-            while st.undo and (len(st.undo) > UNDO_LIMIT or
-                               st.undo_bytes > self.undo_max_bytes):
-                old = st.undo.pop(0)
-                st.undo_bytes -= len(old[0])
-        self._load_doc_bytes(data, page)
+        if not self._load_doc_bytes(data, page):
+            if moved is not None:
+                st.undo.pop()
+                st.undo_bytes = max(0, st.undo_bytes - len(moved[0]))
+            st.redo.append((data, page))
+            st.redo_bytes += len(data)
+            self._update_undo_actions()
+            return
+        self._trim_history(st)
+        self._update_undo_actions()
         self.status.showMessage(i18n.tr("redo_done"), 2500)
 
     def close_file(self):
@@ -1624,6 +1683,9 @@ class MainWindow(QMainWindow):
             return False
         if index != self._active_tab:
             self._activate_tab(index)
+        else:
+            # احفظ نص البحث والصفحة قبل الإغلاق (قد تغيّرا منذ آخر تبديل).
+            self._store_active_tab()
         st = self._tab_states[index]
         if st.doc is not None and st.dirty:
             if not self._confirm_discard():
@@ -2017,7 +2079,8 @@ class MainWindow(QMainWindow):
         if hasattr(self, "canvas"):
             self.canvas.setCursor(cursor)
         if self.doc and mode != "pointer":
-            self.status.showMessage(i18n.tr(TOOL_KEYS[mode]), 4000)
+            key = "signature_hint" if mode == "sign" else TOOL_KEYS[mode]
+            self.status.showMessage(i18n.tr(key), 5000)
 
     def on_page_click(self, idx, pt):
         if not self._need_doc():
@@ -2152,6 +2215,9 @@ class MainWindow(QMainWindow):
             return
         text = self.find_edit.text().strip()
         self.search_hits = {}
+        if 0 <= self._active_tab < len(self._tab_states):
+            self._tab_states[self._active_tab].search_text = text
+            self._tab_states[self._active_tab].search_hits = {}
         if not text:
             self.render_all()
             return
@@ -2186,6 +2252,9 @@ class MainWindow(QMainWindow):
                 i18n.tr("search_results").format(total), 5000)
         else:
             self.status.showMessage(i18n.tr("find_none"), 4000)
+        if 0 <= self._active_tab < len(self._tab_states):
+            self._tab_states[self._active_tab].search_hits = dict(
+                self.search_hits)
         self.render_all()
 
     # ------------------------------------------------------------------
@@ -2287,6 +2356,7 @@ class MainWindow(QMainWindow):
         st = self._tab_states[self._active_tab]
         st.page_sizes = list(self._page_sizes)
         st.page = self.current_page()
+        st.search_hits = {}
         self._update_page_label()
         self._update_undo_actions()
 
@@ -2347,12 +2417,7 @@ class MainWindow(QMainWindow):
         if not out:
             return
         try:
-            out_doc = fitz.open()
-            try:
-                out_doc.insert_pdf(self.doc, from_page=idx, to_page=idx)
-                out_doc.save(out, garbage=3, deflate=True)
-            finally:
-                out_doc.close()
+            pdf_ops.extract_pages(self.doc, out, [idx])
             self._remember_dir(out)
             self._info("page_extracted")
         except Exception as e:
@@ -2526,6 +2591,7 @@ class MainWindow(QMainWindow):
             os.path.join(self._dialog_dir(), "document.docx"), "Word (*.docx)")
         if not path:
             return
+        self.status.showMessage(i18n.tr("export_word_hint"), 6000)
         try:
             with self._busy(i18n.tr("export_word")):
                 pdf_ops.pdf_to_word(self.file_path, path)
@@ -2542,6 +2608,7 @@ class MainWindow(QMainWindow):
             os.path.join(self._dialog_dir(), "document.xlsx"), "Excel (*.xlsx)")
         if not path:
             return
+        self.status.showMessage(i18n.tr("export_excel_hint"), 6000)
         try:
             with self._busy(i18n.tr("export_excel")):
                 pdf_ops.pdf_to_excel(self.file_path, path)
@@ -2573,18 +2640,20 @@ class MainWindow(QMainWindow):
     def run_ocr(self):
         if not self._need_file():
             return
-        try:
-            import pytesseract  # noqa: F401
-        except ImportError:
+        status = pdf_ops.ocr_status()
+        if not status["pytesseract"]:
             QMessageBox.warning(self, i18n.tr("ocr"),
                                 i18n.tr("ocr_install_help"))
             return
-        cmd = pdf_ops.configure_tesseract()
+        cmd = status["tesseract"]
         if not cmd:
             QMessageBox.warning(self, i18n.tr("ocr"),
                                 i18n.tr("ocr_install_help"))
             return
-        installed = pdf_ops.ocr_installed_languages()
+        if status["error"]:
+            QMessageBox.warning(self, i18n.tr("ocr"), status["error"])
+            return
+        installed = status["languages"]
         if not installed:
             QMessageBox.warning(self, i18n.tr("ocr"),
                                 i18n.tr("ocr_install_help"))
@@ -2592,12 +2661,14 @@ class MainWindow(QMainWindow):
         self.status.showMessage(cmd, 4000)
 
         # اللغات المهمة لهذا البرنامج: عربية + فرنسية + إنجليزية
-        wanted = [c for c in ("ara", "fra", "eng") if c in installed]
-        missing = [c for c in ("ara", "fra", "eng") if c not in installed]
+        wanted = [c for c in pdf_ops.OCR_REQUIRED_LANGS if c in installed]
+        missing = [c for c in pdf_ops.OCR_REQUIRED_LANGS
+                   if c not in installed]
         if missing:
             QMessageBox.warning(
                 self, i18n.tr("ocr"),
-                i18n.tr("ocr_missing_lang", ", ".join(missing)))
+                i18n.tr("ocr_missing_lang", ", ".join(missing)) + "\n\n" +
+                i18n.tr("ocr_offline"))
 
         choices = []
         if wanted:

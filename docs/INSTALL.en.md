@@ -1,6 +1,6 @@
 # Ajouby PDF — Installation Guide
 
-This guide walks through installing **Ajouby PDF 1.4.0** on Windows, including the language choices at the start of setup.
+This guide walks through installing **Ajouby PDF 1.4.1** on Windows, including the language choices at the start of setup.
 
 ---
 
@@ -140,15 +140,27 @@ After installation you can copy the whole program folder to a USB drive and run 
 
 ---
 
+## OCR requirements (optional)
+
+OCR runs locally only and never uploads a document.
+
+1. Install [Tesseract-OCR](https://github.com/UB-Mannheim/tesseract/wiki).
+2. Select the **Arabic (ara)**, **French (fra)** and **English (eng)** language packs during setup.
+3. Make sure `tesseract.exe` is on `PATH`, or configure its path in `pytesseract`.
+4. To add a pack later, place `ara.traineddata`, `fra.traineddata` or `eng.traineddata` in the Tesseract `tessdata` folder and restart the app.
+5. If a pack is missing, a message names it and OCR can continue with the available packs without closing the app.
+
+---
+
 ## Troubleshooting
 
 | Problem | Fix |
 |---|---|
-| SmartScreen warning | **More info** → **Run anyway** (the installer is not signed yet) |
+| SmartScreen warning | **More info** → **Run anyway** (the installer is unsigned; no certificate is configured) |
 | Antivirus deletes the file | Add the install folder to exclusions; false positives are common with PyInstaller |
 | App does not start on Windows 7 | Check SP1, KB2999226, and that the build is 64-bit |
 | Arabic letters show as boxes | Install an Arabic font such as Segoe UI or Tahoma |
-| OCR does not work | Install [Tesseract](https://github.com/UB-Mannheim/tesseract/wiki) and add it to `PATH` |
+| OCR does not work | Install [Tesseract](https://github.com/UB-Mannheim/tesseract/wiki) with the `ara/fra/eng` packs, add it to `PATH`, then restart |
 | “Save failed” | Make sure the file is not open in another program and that you can write to its folder |
 
 ---

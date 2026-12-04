@@ -18,6 +18,8 @@ Python38/
 # Built installers: upload them as GitHub Release assets instead of committing them
 release/installers/*.exe
 release/installers/*.zip
+# Generated source archive: attach it to a Release, do not commit it
+release/*.zip
 *.log
 
 # Test and temporary folders

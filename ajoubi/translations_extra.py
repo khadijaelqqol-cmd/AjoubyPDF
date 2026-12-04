@@ -25,7 +25,10 @@ EXTRA = {
         "dark_mode_off": "تم إيقاف الوضع الليلي",
         "ocr_auto": "العربية + الفرنسية + الإنجليزية",
         "ocr_missing_lang": "حزم اللغة التالية غير مثبتة في Tesseract: {0}\n"
-                            "سيتم استخدام المتوفر فقط.",
+                            "سيتم استخدام المتوفر فقط. لتثبيت الحزمة نزّل ملف "
+                            "traineddata المقابل وضعه في مجلد tessdata محلياً.",
+        "ocr_offline": "OCR يعمل محلياً فقط؛ لا يُرسل المستند إلى أي خدمة "
+                       "على الإنترنت.",
         "ocr_no_langs": "لم يتم العثور على حزم لغات Tesseract. ثبّت "
                         "tesseract-ocr وحزم ara/fra/eng للعمل دون إنترنت.",
         "ocr_install_help": "لم يُعثر على Tesseract تلقائياً.\n\n"
@@ -35,9 +38,16 @@ EXTRA = {
                             "3) أعد تشغيل Ajouby PDF.\n\n"
                             "أو أضف مسار tesseract.exe إلى PATH، أو اضبط "
                             "pytesseract.pytesseract.tesseract_cmd.",
-        "undo_memory": "حد ذاكرة التراجع",
-        "undo_memory_mb": "الحد الأقصى لذاكرة التراجع لكل تبويب (ميغابايت):",
-        "undo_memory_set": "تم ضبط حد ذاكرة التراجع على {0} ميغابايت",
+        "undo_memory": "حد ذاكرة التراجع والإعادة",
+        "undo_memory_mb": "الحد الأقصى لذاكرة التراجع والإعادة معاً لكل تبويب "
+                          "(ميغابايت):",
+        "undo_memory_set": "تم ضبط حد ذاكرة التراجع والإعادة على {0} ميغابايت",
+        "export_word_hint": "تحويل نصي مبسّط: يصدّر النص فقط ولا يضمن الحفاظ "
+                            "على التنسيق أو الصور أو الجداول المعقّدة.",
+        "export_excel_hint": "تحويل نصي مبسّط: يضع كل سطر في خلية واحدة ولا "
+                             "يعيد بناء الجداول أو التنسيق الأصلي.",
+        "signature_hint": "إدراج صورة توقيع داخل PDF فقط، وليس توقيعاً "
+                          "رقمياً موثقاً أو مصدّقاً.",
         "library_content": "داخل الملفات",
         "library_content_hint": "البحث في النص الكامل لملفات PDF "
                                 "(قد يستغرق وقتاً في المكتبات الكبيرة)",
@@ -64,7 +74,10 @@ EXTRA = {
         "ocr_auto": "Arabic + French + English",
         "ocr_missing_lang": "These Tesseract language packs are not "
                             "installed: {0}\nOnly the available ones will "
-                            "be used.",
+                            "be used. To add one, place its traineddata file "
+                            "in the local tessdata folder.",
+        "ocr_offline": "OCR runs locally only; no document is uploaded to any "
+                       "online service.",
         "ocr_no_langs": "No Tesseract language packs were found. Install "
                         "tesseract-ocr with ara/fra/eng packs for offline "
                         "use.",
@@ -75,9 +88,17 @@ EXTRA = {
                             "3) Restart Ajouby PDF.\n\n"
                             "Alternatively add tesseract.exe to PATH or set "
                             "pytesseract.pytesseract.tesseract_cmd.",
-        "undo_memory": "Undo memory limit",
-        "undo_memory_mb": "Maximum undo memory per tab (MB):",
-        "undo_memory_set": "Undo memory limit set to {0} MB",
+        "undo_memory": "Undo/redo memory limit",
+        "undo_memory_mb": "Maximum undo+redo memory per tab (MB):",
+        "undo_memory_set": "Undo/redo memory limit set to {0} MB",
+        "export_word_hint": "Basic text conversion: exports text only and "
+                            "does not guarantee complex layout, images or "
+                            "tables.",
+        "export_excel_hint": "Basic text conversion: one line per cell; it "
+                             "does not rebuild the original tables or "
+                             "formatting.",
+        "signature_hint": "Places a signature image inside the PDF. This is "
+                          "not a verified digital signature or certificate.",
         "library_content": "Inside files",
         "library_content_hint": "Search full PDF text (may take a moment "
                                 "for large libraries)",
@@ -104,7 +125,11 @@ EXTRA = {
         "ocr_auto": "Arabe + français + anglais",
         "ocr_missing_lang": "Ces packs de langue Tesseract ne sont pas "
                             "installés : {0}\nSeuls les packs disponibles "
-                            "seront utilisés.",
+                            "seront utilisés. Pour en ajouter un, placez son "
+                            "fichier traineddata dans le dossier tessdata "
+                            "local.",
+        "ocr_offline": "L'OCR fonctionne uniquement en local ; aucun document "
+                       "n'est envoyé à un service en ligne.",
         "ocr_no_langs": "Aucun pack de langue Tesseract trouvé. Installez "
                         "tesseract-ocr avec les packs ara/fra/eng pour un "
                         "usage hors ligne.",
@@ -116,9 +141,17 @@ EXTRA = {
                             "3) Redémarrez Ajouby PDF.\n\n"
                             "Sinon, ajoutez tesseract.exe au PATH ou définissez "
                             "pytesseract.pytesseract.tesseract_cmd.",
-        "undo_memory": "Limite mémoire d'annulation",
-        "undo_memory_mb": "Mémoire d'annulation max par onglet (Mo) :",
-        "undo_memory_set": "Limite mémoire d'annulation fixée à {0} Mo",
+        "undo_memory": "Limite mémoire annuler/rétablir",
+        "undo_memory_mb": "Mémoire annuler+rétablir max par onglet (Mo) :",
+        "undo_memory_set": "Limite mémoire annuler/rétablir fixée à {0} Mo",
+        "export_word_hint": "Conversion texte simple : exporte le texte "
+                            "seulement, sans garantir la mise en page, les "
+                            "images ni les tableaux complexes.",
+        "export_excel_hint": "Conversion texte simple : une ligne par cellule ; "
+                             "ne reconstruit pas les tableaux ni le formatage "
+                             "d'origine.",
+        "signature_hint": "Insère une image de signature dans le PDF. Ce n'est "
+                          "pas une signature numérique vérifiée.",
         "library_content": "Dans les fichiers",
         "library_content_hint": "Rechercher dans le texte complet des PDF "
                                 "(peut prendre un moment)",

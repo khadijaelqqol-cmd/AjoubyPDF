@@ -108,6 +108,27 @@ def _save_pages(doc, page_numbers, out_path):
         new_doc.close()
 
 
+def extract_pages(src, out_path, page_numbers):
+    """حفظ صفحات محددة (0-based) في ملف PDF مستقل.
+
+    يقبل مسار ملف أو مستند PyMuPDF مفتوحاً (حتى تشمل الصفحات التعديلات غير
+    المحفوظة)، ولا يغلق المستند الذي يملكه المستدعي.
+    """
+    owns_doc = not hasattr(src, "page_count")
+    doc = fitz.open(src) if owns_doc else src
+    try:
+        if not page_numbers:
+            raise ValueError("no pages")
+        for pn in page_numbers:
+            if pn < 0 or pn >= doc.page_count:
+                raise ValueError("page out of range")
+        _save_pages(doc, page_numbers, out_path)
+        return len(page_numbers)
+    finally:
+        if owns_doc:
+            doc.close()
+
+
 # ---------------------- ضغط ----------------------
 def compress_pdf(src_path, out_path):
     doc = fitz.open(src_path)
@@ -243,6 +264,13 @@ def pdf_to_excel(src_path, out_xlsx_path):
 
 # ---------------------- OCR ----------------------
 # أكواد Tesseract المقابلة للغات البرنامج
+OCR_REQUIRED_LANGS = ("ara", "fra", "eng")
+
+
+class OCRUnavailableError(RuntimeError):
+    """خطأ واضح عند غياب Tesseract أو حزمة لغة مطلوبة."""
+
+
 OCR_LANG_CODES = {
     "ara": "العربية", "eng": "English", "fra": "Français", "spa": "Español",
     "deu": "Deutsch", "ita": "Italiano", "por": "Português", "tur": "Türkçe",
@@ -293,32 +321,98 @@ def ocr_installed_languages():
         return set()
 
 
+def ocr_status():
+    """حالة OCR المحلية: وجود Tesseract وحزم اللغات المطلوبة."""
+    try:
+        import pytesseract  # noqa: F401
+        has_pytesseract = True
+    except ImportError:
+        has_pytesseract = False
+    cmd = configure_tesseract()
+    installed = set()
+    error = ""
+    if cmd:
+        try:
+            installed = ocr_installed_languages()
+        except Exception as exc:  # Tesseract موجود لكنه لا يعمل
+            error = str(exc)
+    missing = [code for code in OCR_REQUIRED_LANGS if code not in installed]
+    return {
+        "pytesseract": has_pytesseract,
+        "tesseract": cmd,
+        "languages": installed,
+        "missing": missing,
+        "error": error,
+    }
+
+
+def _check_ocr_languages(lang_code):
+    status = ocr_status()
+    if not status["pytesseract"]:
+        raise OCRUnavailableError(
+            "pytesseract is not installed. Install it with: "
+            "pip install pytesseract")
+    if not status["tesseract"]:
+        raise OCRUnavailableError(
+            "Tesseract-OCR executable was not found. Install Tesseract and "
+            "the ara/fra/eng language packs, then restart Ajouby PDF.")
+    if status["error"]:
+        raise OCRUnavailableError(
+            "Tesseract could not list its languages: %s" % status["error"])
+    requested = [c.strip() for c in str(lang_code).split("+") if c.strip()]
+    missing = [c for c in requested if c not in status["languages"]]
+    if missing:
+        raise OCRUnavailableError(
+            "Missing Tesseract language pack(s): %s. Install the matching "
+            "traineddata files locally; no document is uploaded online."
+            % ", ".join(missing))
+    return status
+
+
 def ocr_pdf(src_path, out_path, lang_code, dpi=300, psm=3):
     """إنشاء PDF قابل للبحث عبر Tesseract (محلي بالكامل، دون إنترنت).
 
     dpi=300 يعطي دقة أفضل للعربية والفرنسية، وpsm=3 يفهم تخطيط الصفحة
-    العادي. تُحفظ كل صفحة كطبقة نصية فوق صورتها الأصلية.
+    العادي. تُحفظ كل صفحة كطبقة نصية فوق صورتها الأصلية. عند غياب Tesseract
+    أو إحدى الحزم تُرفع OCRUnavailableError برسالة واضحة دون إغلاق البرنامج.
     """
-    from PIL import Image
-    import pytesseract
+    _check_ocr_languages(lang_code)
+    try:
+        from PIL import Image
+        import pytesseract
+    except ImportError as exc:
+        raise OCRUnavailableError(
+            "OCR dependencies are missing (Pillow/pytesseract): %s" % exc)
 
-    configure_tesseract()
     config = "--oem 3 --psm %d" % int(psm)
     doc = fitz.open(src_path)
     out_doc = fitz.open()
     try:
-        for page in doc:
-            pix = page.get_pixmap(dpi=dpi)
-            img = Image.frombytes("RGB", [pix.width, pix.height], pix.samples)
-            pix = None
-            pdf_bytes = pytesseract.image_to_pdf_or_hocr(
-                img, lang=lang_code, config=config, extension="pdf")
-            tmp = fitz.open("pdf", pdf_bytes)
+        for page_no, page in enumerate(doc, start=1):
             try:
-                out_doc.insert_pdf(tmp)
-            finally:
-                tmp.close()
+                pix = page.get_pixmap(dpi=dpi)
+                img = Image.frombytes(
+                    "RGB", [pix.width, pix.height], pix.samples)
+                pix = None
+                pdf_bytes = pytesseract.image_to_pdf_or_hocr(
+                    img, lang=lang_code, config=config, extension="pdf")
+                tmp = fitz.open("pdf", pdf_bytes)
+                try:
+                    out_doc.insert_pdf(tmp)
+                finally:
+                    tmp.close()
+            except Exception as exc:
+                raise OCRUnavailableError(
+                    "OCR failed on page %d: %s" % (page_no, exc))
         out_doc.save(out_path, garbage=3, deflate=True)
+    except Exception:
+        # لا تترك ملفاً جزئياً ولا مستندات مفتوحة بعد الفشل.
+        try:
+            if os.path.exists(out_path):
+                os.remove(out_path)
+        except OSError:
+            pass
+        raise
     finally:
         out_doc.close()
         doc.close()
