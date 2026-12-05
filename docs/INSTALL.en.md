@@ -1,6 +1,6 @@
 # Ajouby PDF — Installation Guide
 
-This guide walks through installing **Ajouby PDF 1.4.1** on Windows, including the language choices at the start of setup.
+This guide walks through installing **Ajouby PDF 1.5.1** on Windows, including the language choices at the start of setup.
 
 ---
 
@@ -147,7 +147,7 @@ OCR runs locally only and never uploads a document.
 1. Install [Tesseract-OCR](https://github.com/UB-Mannheim/tesseract/wiki).
 2. Select the **Arabic (ara)**, **French (fra)** and **English (eng)** language packs during setup.
 3. Make sure `tesseract.exe` is on `PATH`, or configure its path in `pytesseract`.
-4. To add a pack later, place `ara.traineddata`, `fra.traineddata` or `eng.traineddata` in the Tesseract `tessdata` folder and restart the app.
+4. To add a pack later, place `ara.traineddata`, `fra.traineddata` or `eng.traineddata` in the Tesseract `tessdata` folder (or point `TESSDATA_PREFIX` at that folder) and restart the app.
 5. If a pack is missing, a message names it and OCR can continue with the available packs without closing the app.
 
 ---

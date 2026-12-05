@@ -9,6 +9,7 @@ setlocal
 cd /d "%~dp0.."
 
 set "ISCC=C:\InnoSetup6\ISCC.exe"
+if not exist "%ISCC%" set "ISCC=%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe"
 if not exist "%ISCC%" set "ISCC=ISCC.exe"
 
 if not exist "dist\AjoubyPDF_win10\AjoubyPDF.exe" (

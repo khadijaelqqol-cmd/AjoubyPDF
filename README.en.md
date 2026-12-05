@@ -4,7 +4,7 @@
 
 A lightweight Windows desktop PDF reader and editor in the spirit of Adobe Acrobat, with a simple, child-friendly interface, full RTL support, and **19 languages**.
 
-`Version 1.4.1` · `Windows 7 / 8 / 10 / 11 (64-bit)` · `19 languages` · `Arabic RTL`
+`Version 1.5.1` · `Windows 7 / 8 / 10 / 11 (64-bit)` · `19 languages` · `Arabic RTL`
 
 ---
 
@@ -45,14 +45,14 @@ Step-by-step: [Install guide](docs/INSTALL.en.md) · [دليل التثبيت ب
 
 ---
 
-## What's new in 1.4.1
+## What's new in 1.5.1
 
-- **Undo/Redo fix**: one shared memory budget for both stacks per document; old snapshots are freed at the limit and the current document state is always preserved. A failed snapshot load restores the history instead of losing it.
-- **Safer tabs**: search text, results, current page and zoom are restored per tab, with no document data leaking between tabs.
-- **Clearer, safer OCR**: verifies Tesseract and the `ara`, `fra`, `eng` packs, explains missing packs, fails safely without closing the app, stays offline, and preserves Arabic RTL text.
-- **Release security**: SHA-256 for every release asset, a verification tool, and optional EXE signing support. Current files are unsigned.
-- **Clear limits**: Word/Excel export is text-only and does not guarantee layout or tables; the signature tool inserts an image into the PDF and is not a verified digital signature.
-- **New tests** for tabs, search restore, undo/redo on large PDFs, save/reopen, page tools, annotations, OCR, and release integrity.
+- **Stronger signature detection**: no longer relies on `SigFlags` alone; it scans `AcroForm`, `/FT /Sig`, `/V` and `/ByteRange` fields plus all objects, so hidden, multiple and unregistered signatures are detected.
+- **Atomic incremental save**: a signed document is saved to a temporary copy, then checked for validity, retained signatures and unchanged original bytes before replacement. On failure the original stays untouched.
+- **Clear P=3 limits**: signatures remain cryptographically valid after an edit, but PyMuPDF's incremental update rewrites the page object, so pyHanko classifies the P=3 edit as `OTHER`. The app never claims the edit is DocMDP-accepted; it warns explicitly before saving.
+- **OCR documentation**: Tesseract and the `ara`, `fra`, `eng` pack requirements are documented in the README and install guide, with a clear message when a pack is missing.
+- **Final EXE test**: the actual frozen build was exercised with multiprocessing, OCR and missing-pack messages, alongside the signature and save tests.
+- **Release security**: SHA-256 for every release asset, a verification tool, and optional EXE signing support when a real certificate is available. Current files are unsigned.
 
 Full history: [CHANGELOG.md](CHANGELOG.md)
 
@@ -158,7 +158,7 @@ python scripts\release_security.py verify
 
 `package_release.py` refuses installers whose Windows `ProductVersion` does
 not match the application version, so an old build cannot be published as
-1.4.1.
+1.5.1.
 
 Optional signing requires a real certificate; without one the files stay
 unsigned:
@@ -170,7 +170,7 @@ python scripts\release_security.py status
 python scripts\release_security.py sign release\installers\*.exe
 ```
 
-Output: `dist\AjoubyPDF-1.4.1-source.zip` - see [release/README.md](release/README.md).
+Output: `dist\AjoubyPDF-1.5.1-source.zip` - see [release/README.md](release/README.md).
 
 ---
 
@@ -234,4 +234,4 @@ python tests/test_installer_languages.py
 
 ---
 
-Made with ❤️ — **Ajouby PDF** 1.4.1
+Made with ❤️ — **Ajouby PDF** 1.5.1

@@ -7,12 +7,18 @@
 """
 
 import os
+import re
 import shutil
+import threading
 
 try:
     import pymupdf as fitz  # PyMuPDF >= 2.0
 except ImportError:
     import fitz  # إصدارات أقدم
+
+# MuPDF يُهيَّأ بوضع single-threaded، لذلك تُسلسَل كل استدعاءات PyMuPDF
+# المشتركة بين خيط الواجهة وخيوط المهام الخلفية عبر قفل واحد.
+FITZ_LOCK = threading.RLock()
 
 # أرقام عربية-هندية وفارسية -> أرقام لاتينية
 _DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹", "01234567890123456789")
@@ -20,6 +26,123 @@ _DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹", "01234567890
 
 def normalize_digits(text):
     return str(text).translate(_DIGITS)
+
+
+# ---------------------- كشف التوقيعات ----------------------
+_XREF_RE = re.compile(r"(\d+)\s+0\s+R")
+
+
+def _xrefs_from_value(kind, value):
+    if kind == "xref":
+        try:
+            return [int(str(value).split()[0])]
+        except (ValueError, IndexError):
+            return []
+    if kind == "array":
+        return [int(m.group(1)) for m in _XREF_RE.finditer(str(value))]
+    return []
+
+
+def _signature_xrefs(doc, scan_all=True):
+    """يعيد xrefs الحقول/القواميس التي تمثل توقيعاً رقمياً.
+
+    يفحص AcroForm وحقول /FT /Sig و/V و/ByteRange، ثم يمسح كل الكائنات
+    كاحتياط للتوقيعات المخفية أو غير المرتبطة بشجرة الحقول.
+    """
+    found = set()
+
+    def inspect(xref):
+        try:
+            keys = set(doc.xref_get_keys(xref))
+        except Exception:
+            return
+        if "FT" in keys:
+            try:
+                if doc.xref_get_key(xref, "FT")[1] == "/Sig":
+                    found.add(xref)
+            except Exception:
+                pass
+        if "ByteRange" in keys:
+            found.add(xref)
+        try:
+            if doc.xref_get_key(xref, "Type")[1] == "/Sig":
+                found.add(xref)
+        except Exception:
+            pass
+
+    seen = set()
+
+    def walk(xref):
+        if xref in seen:
+            return
+        seen.add(xref)
+        inspect(xref)
+        for key in ("V", "Kids"):
+            try:
+                kind, value = doc.xref_get_key(xref, key)
+            except Exception:
+                continue
+            if kind == "dict" and key == "V":
+                if "ByteRange" in value or "/Type /Sig" in value:
+                    found.add(xref)
+            for ref in _xrefs_from_value(kind, value):
+                walk(ref)
+
+    try:
+        root = doc.pdf_catalog()
+        kind, value = doc.xref_get_key(root, "AcroForm")
+        if kind == "dict" and ("/Sig" in value or "ByteRange" in value):
+            found.add(root)
+        for ref in _xrefs_from_value(kind, value):
+            walk(ref)
+    except Exception:
+        pass
+
+    if scan_all:
+        try:
+            for xref in range(1, doc.xref_length()):
+                try:
+                    obj = doc.xref_object(xref, compressed=True)
+                except Exception:
+                    continue
+                if obj.startswith("<<") and (
+                        "/ByteRange" in obj or "/FT /Sig" in obj
+                        or "/Type /Sig" in obj):
+                    found.add(xref)
+        except Exception:
+            pass
+    return found
+
+
+def pdf_has_signature(doc):
+    try:
+        if doc is None or doc.is_closed:
+            return False
+        if doc.get_sigflags() > 0:
+            return True
+    except Exception:
+        pass
+    try:
+        return bool(_signature_xrefs(doc))
+    except Exception:
+        return False
+
+
+def pdf_signature_count(doc):
+    """عدد حقول التوقيع إن وجدت، وإلا عدد كائنات التوقيع المكتشفة."""
+    try:
+        refs = _signature_xrefs(doc)
+    except Exception:
+        return 0
+    fields = 0
+    for xref in refs:
+        try:
+            if doc.xref_get_key(xref, "FT")[1] == "/Sig":
+                fields += 1
+        except Exception:
+            pass
+    return fields or len(refs)
+
 
 
 # ---------------------- دمج ----------------------
@@ -130,36 +253,63 @@ def extract_pages(src, out_path, page_numbers):
 
 
 # ---------------------- ضغط ----------------------
-def compress_pdf(src_path, out_path):
-    doc = fitz.open(src_path)
+class OperationCancelled(Exception):
+    """أُلغيت العملية الطويلة بطلب من المستخدم."""
+
+
+def compress_pdf(src_path, out_path, password=None, cancel_event=None):
+    """ضغط بلا فقدان للجودة: لا يُعاد ترميز الصور ولا يُمسّ المحتوى.
+
+    ``clean`` كان يغيّر تدفقات المحتوى وقد يؤثر في المظهر؛ أُزيل. ويعاد
+    استخدام التشفير الحالي عبر PDF_ENCRYPT_KEEP حتى لا تُفقد الحماية.
+    """
+    if cancel_event is not None and cancel_event.is_set():
+        raise OperationCancelled("cancelled")
+    with FITZ_LOCK:
+        doc = fitz.open(src_path)
     try:
-        doc.save(out_path, garbage=4, deflate=True, clean=True)
+        if doc.needs_pass:
+            if password is None or not doc.authenticate(password):
+                raise PermissionError("wrong password")
+        if cancel_event is not None and cancel_event.is_set():
+            raise OperationCancelled("cancelled")
+        with FITZ_LOCK:
+            doc.save(out_path, garbage=4, deflate=True, deflate_images=True,
+                     deflate_fonts=True,
+                     encryption=fitz.PDF_ENCRYPT_KEEP)
     finally:
-        doc.close()
+        with FITZ_LOCK:
+            doc.close()
 
 
 # ---------------------- حماية ----------------------
 def encrypt_pdf(src_path, out_path, password):
     if not password:
         raise ValueError("empty password")
-    doc = fitz.open(src_path)
+    with FITZ_LOCK:
+        doc = fitz.open(src_path)
     try:
         perms = (fitz.PDF_PERM_ACCESSIBILITY | fitz.PDF_PERM_PRINT
                  | fitz.PDF_PERM_COPY | fitz.PDF_PERM_ANNOTATE)
-        doc.save(out_path, encryption=fitz.PDF_ENCRYPT_AES_256,
-                 owner_pw=password, user_pw=password, permissions=perms)
+        with FITZ_LOCK:
+            doc.save(out_path, encryption=fitz.PDF_ENCRYPT_AES_256,
+                     owner_pw=password, user_pw=password, permissions=perms)
     finally:
-        doc.close()
+        with FITZ_LOCK:
+            doc.close()
 
 
 def decrypt_pdf(src_path, out_path, password):
-    doc = fitz.open(src_path)
+    with FITZ_LOCK:
+        doc = fitz.open(src_path)
     try:
         if doc.needs_pass and not doc.authenticate(password):
             raise PermissionError("wrong password")
-        doc.save(out_path, encryption=fitz.PDF_ENCRYPT_NONE)
+        with FITZ_LOCK:
+            doc.save(out_path, encryption=fitz.PDF_ENCRYPT_NONE)
     finally:
-        doc.close()
+        with FITZ_LOCK:
+            doc.close()
 
 
 # ---------------------- تحويل ----------------------
@@ -369,7 +519,8 @@ def _check_ocr_languages(lang_code):
     return status
 
 
-def ocr_pdf(src_path, out_path, lang_code, dpi=300, psm=3):
+def ocr_pdf(src_path, out_path, lang_code, dpi=300, psm=3, password=None,
+            cancel_event=None):
     """إنشاء PDF قابل للبحث عبر Tesseract (محلي بالكامل، دون إنترنت).
 
     dpi=300 يعطي دقة أفضل للعربية والفرنسية، وpsm=3 يفهم تخطيط الصفحة
@@ -385,26 +536,41 @@ def ocr_pdf(src_path, out_path, lang_code, dpi=300, psm=3):
             "OCR dependencies are missing (Pillow/pytesseract): %s" % exc)
 
     config = "--oem 3 --psm %d" % int(psm)
-    doc = fitz.open(src_path)
-    out_doc = fitz.open()
+    with FITZ_LOCK:
+        doc = fitz.open(src_path)
+        out_doc = fitz.open()
+        page_count = doc.page_count
     try:
-        for page_no, page in enumerate(doc, start=1):
+        if doc.needs_pass:
+            if password is None or not doc.authenticate(password):
+                raise PermissionError("wrong password")
+        for page_no in range(1, page_count + 1):
+            if cancel_event is not None and cancel_event.is_set():
+                raise OperationCancelled("cancelled")
             try:
-                pix = page.get_pixmap(dpi=dpi)
-                img = Image.frombytes(
-                    "RGB", [pix.width, pix.height], pix.samples)
+                with FITZ_LOCK:
+                    page = doc[page_no - 1]
+                    pix = page.get_pixmap(dpi=dpi)
+                    img = Image.frombytes(
+                        "RGB", [pix.width, pix.height], pix.samples)
                 pix = None
                 pdf_bytes = pytesseract.image_to_pdf_or_hocr(
                     img, lang=lang_code, config=config, extension="pdf")
-                tmp = fitz.open("pdf", pdf_bytes)
+                with FITZ_LOCK:
+                    tmp = fitz.open("pdf", pdf_bytes)
                 try:
-                    out_doc.insert_pdf(tmp)
+                    with FITZ_LOCK:
+                        out_doc.insert_pdf(tmp)
                 finally:
-                    tmp.close()
+                    with FITZ_LOCK:
+                        tmp.close()
+            except OperationCancelled:
+                raise
             except Exception as exc:
                 raise OCRUnavailableError(
                     "OCR failed on page %d: %s" % (page_no, exc))
-        out_doc.save(out_path, garbage=3, deflate=True)
+        with FITZ_LOCK:
+            out_doc.save(out_path, garbage=3, deflate=True)
     except Exception:
         # لا تترك ملفاً جزئياً ولا مستندات مفتوحة بعد الفشل.
         try:
@@ -414,5 +580,6 @@ def ocr_pdf(src_path, out_path, lang_code, dpi=300, psm=3):
             pass
         raise
     finally:
-        out_doc.close()
-        doc.close()
+        with FITZ_LOCK:
+            out_doc.close()
+            doc.close()

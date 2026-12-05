@@ -1,5 +1,23 @@
 # سجل التغييرات / Changelog
 
+## 1.5.1 — 2026-12-05
+
+### العربية
+
+- **كشف التوقيعات:** فحص `AcroForm` وحقول `/FT /Sig` و`/V` و`/ByteRange` وكل الكائنات، وليس `SigFlags` وحده. يشمل التوقيعات المخفية والمتعددة وغير المسجلة.
+- **الحفظ التزايدي الذرّي:** حفظ على نسخة مؤقتة، والتحقق من سلامة الملف وبقاء التوقيعات وعدم تغيّر بايتات الأصل قبل الاستبدال. عند الفشل يبقى الأصل دون تغيير.
+- **حدود P=3:** التوقيع يبقى صحيحاً تشفيرياً، لكن إعادة كتابة كائن الصفحة بواسطة PyMuPDF تجعل pyHanko يصنّف التعديل `OTHER`؛ يعرض البرنامج تحذيراً ولا يدّعي قبول DocMDP.
+- **OCR:** توثيق متطلبات Tesseract وحزم `ara` و`fra` و`eng`، ورسالة واضحة عند غياب أي حزمة.
+- **الاختبارات:** كشف التوقيعات المخفية/المتعددة، الحفظ الذرّي، اختبار EXE المجمّد الفعلي مع multiprocessing وOCR ورسائل غياب الحزم.
+
+### English
+
+- **Signature detection:** scans `AcroForm`, `/FT /Sig`, `/V`, `/ByteRange` and all objects instead of relying on `SigFlags` alone, covering hidden, multiple and unregistered signatures.
+- **Atomic incremental save:** saves to a temporary copy and verifies document integrity, retained signatures and unchanged original bytes before replacement; the original is untouched on failure.
+- **P=3 limits:** signatures stay cryptographically valid, but PyMuPDF page-object rewrites make pyHanko classify the edit as `OTHER`; the app warns and does not claim DocMDP acceptance.
+- **OCR:** documents Tesseract and the `ara`, `fra`, `eng` pack requirements, with a clear message when a pack is missing.
+- **Tests:** hidden/multiple signature detection, atomic save, and the actual frozen EXE with multiprocessing, OCR and missing-pack messages.
+
 ## 1.4.1 — 2026-12-03
 
 ### العربية

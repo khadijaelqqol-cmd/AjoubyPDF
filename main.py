@@ -50,7 +50,117 @@ def initial_language(settings, base_dir=None):
     return "ar"
 
 
+def _selftest_out(argv):
+    for index, value in enumerate(argv):
+        if value == "--selftest-out" and index + 1 < len(argv):
+            return argv[index + 1]
+    return os.path.join(os.getcwd(), "ajouby_selftest.json")
+
+
+def _run_selftest(out_path):
+    """Internal frozen-build check: multiprocessing, OCR and missing packs."""
+    import json
+    import tempfile
+    import time
+    import traceback
+
+    try:
+        import pymupdf as fitz
+    except ImportError:
+        import fitz
+
+    from ajoubi import pdf_ops, proc_tasks
+
+    result = {"ok": False}
+    try:
+        work = tempfile.mkdtemp(prefix="ajouby_selftest_")
+        text_pdf = os.path.join(work, "text.pdf")
+        image_pdf = os.path.join(work, "image.pdf")
+
+        doc = fitz.open()
+        doc.new_page().insert_text((72, 100), "Frozen search needle 12345")
+        doc.save(text_pdf)
+        doc.close()
+
+        src = fitz.open()
+        page = src.new_page()
+        page.insert_text((80, 140), "FROZEN OCR 54321", fontsize=40)
+        pix = page.get_pixmap(dpi=200)
+        out = fitz.open()
+        target = out.new_page(width=pix.width * 72 / 200,
+                              height=pix.height * 72 / 200)
+        target.insert_image(target.rect, pixmap=pix)
+        out.save(image_pdf)
+        out.close()
+        src.close()
+
+        def run(target, args, timeout=120):
+            proc, conn, _cancel = proc_tasks.start_process(target, args)
+            deadline = time.time() + timeout
+            payload = None
+            while time.time() < deadline:
+                if conn.poll(0.2):
+                    payload = conn.recv()
+                    break
+                if not proc.is_alive():
+                    if conn.poll(0.5):
+                        payload = conn.recv()
+                    break
+            proc.join(5)
+            if proc.is_alive():
+                proc.terminate()
+                proc.join(2)
+            if payload is None:
+                raise RuntimeError("worker produced no result")
+            ok, value = payload
+            if not ok:
+                raise RuntimeError(str(value))
+            return value
+
+        hits = run(proc_tasks.content_search_worker,
+                   ([{"path": text_pdf}], "needle 12345"))
+        result["search"] = bool(hits)
+
+        zip_out = os.path.join(work, "compressed.pdf")
+        run(proc_tasks.compress_worker, (text_pdf, zip_out, None))
+        result["compress"] = os.path.exists(zip_out) and os.path.getsize(zip_out) > 0
+
+        status = pdf_ops.ocr_status()
+        result["installed_languages"] = sorted(status.get("languages") or [])
+        result["missing_languages"] = list(status.get("missing") or [])
+        ocr_out = os.path.join(work, "ocr.pdf")
+        try:
+            run(proc_tasks.ocr_worker,
+                (image_pdf, ocr_out, "ara+fra+eng", None))
+            check = fitz.open(ocr_out)
+            text = "".join(p.get_text() for p in check)
+            check.close()
+            result["ocr_text_54321"] = "54321" in text
+        except Exception as exc:
+            message = str(exc)
+            result["ocr_error"] = message
+            result["missing_message_ok"] = (
+                "Missing Tesseract" in message
+                and all(code in message for code in ("ara", "fra")))
+        result["ok"] = bool(
+            result.get("search") and result.get("compress")
+            and (result.get("ocr_text_54321") or result.get("missing_message_ok")))
+    except Exception:
+        result["error"] = traceback.format_exc()
+
+    try:
+        with open(out_path, "w", encoding="utf-8") as handle:
+            json.dump(result, handle, ensure_ascii=False, indent=1)
+    except OSError:
+        pass
+    return 0 if result.get("ok") else 1
+
+
 def main():
+    import multiprocessing
+    multiprocessing.freeze_support()
+    if "--selftest" in sys.argv:
+        sys.exit(_run_selftest(_selftest_out(sys.argv)))
     enable_high_dpi()
     app = QApplication(sys.argv)
     app.setApplicationName(APP_NAME)

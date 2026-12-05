@@ -11,6 +11,7 @@ import datetime
 import json
 import os
 import unicodedata
+from functools import lru_cache
 
 try:
     import pymupdf as fitz  # PyMuPDF >= 2.0
@@ -25,7 +26,7 @@ from .qt_compat import (
     QPixmap, QPainter, QColor, QPen, QImage, QIcon, QCheckBox,
     QThread, Signal,
 )
-from . import i18n
+from . import i18n, proc_tasks
 from .theme import icon as theme_icon
 
 ITEMS_KEY = "library_items"
@@ -90,8 +91,12 @@ _AR_SEARCH_MAP = str.maketrans({
 })
 
 
+@lru_cache(maxsize=8192)
 def _search_key(text):
-    """توحيد النص للبحث: يتجاهل التشكيل والتطويل وفروق الهمزات."""
+    """توحيد النص للبحث: يتجاهل التشكيل والتطويل وفروق الهمزات.
+
+    النتائج مُخبّأة لأن نفس النص (اسم/مسار/فئة) يُطبَّع مع كل ضغطة مفتاح.
+    """
     text = unicodedata.normalize("NFKD", str(text or "").casefold())
     text = "".join(ch for ch in text if not unicodedata.combining(ch))
     text = "".join(ch for ch in text if not ("\u064b" <= ch <= "\u065f"))
@@ -329,10 +334,12 @@ class LibraryStore:
                 zoom = float(max_h) / rect.height
             if zoom <= 0:
                 return None
-            pix = page.get_pixmap(matrix=fitz.Matrix(zoom, zoom), alpha=False)
-            # نبقي مرجعاً حياً للـ samples حتى ينتهي copy (كما في النافذة الرئيسية)
+            pix = page.get_pixmap(matrix=fitz.Matrix(zoom, zoom),
+                                  alpha=False)
+            # نبقي مرجعاً حياً للـ samples حتى ينتهي copy
             samples = pix.samples
-            fmt = QImage.Format_RGBA8888 if pix.alpha else QImage.Format_RGB888
+            fmt = (QImage.Format_RGBA8888 if pix.alpha
+                   else QImage.Format_RGB888)
             img = QImage(samples, pix.width, pix.height, pix.stride, fmt)
             pm = QPixmap.fromImage(img.copy())
             del pix
@@ -356,33 +363,41 @@ class _ContentSearchWorker(QThread):
         super().__init__(parent)
         self.items = list(items)
         self.query = query
+        self._proc = None
+        self._conn = None
+        self._cancel = None
 
     def run(self):
-        tokens = _search_key(self.query).split()
-        hits = []
-        for item in self.items:
-            if self.isInterruptionRequested():
-                return
-            path = item.get("path")
-            if not path or not os.path.exists(path):
-                continue
-            chunks = []
-            size = 0
-            try:
-                with fitz.open(path) as doc:
-                    for page in doc:
-                        if self.isInterruptionRequested():
-                            return
-                        chunks.append(page.get_text("text"))
-                        size += len(chunks[-1])
-                        if size >= CONTENT_MAX_CHARS:
-                            break
-            except Exception:
-                continue
-            haystack = _search_key(" ".join(chunks))
-            if all(token in haystack for token in tokens):
-                hits.append(path)
-        self.found.emit(self.query, hits)
+        # PyMuPDF يعمل في عملية منفصلة فقط؛ هذا الخيط ينتظر النتيجة.
+        try:
+            self._proc, self._conn, self._cancel = proc_tasks.start_process(
+                proc_tasks.content_search_worker, (self.items, self.query))
+            while True:
+                if self.isInterruptionRequested():
+                    self._cancel.set()
+                    break
+                if self._conn.poll(0.1):
+                    ok, payload = self._conn.recv()
+                    if ok and not self.isInterruptionRequested():
+                        self.found.emit(self.query, payload)
+                    break
+                if not self._proc.is_alive():
+                    break
+        except Exception:
+            pass
+        finally:
+            if self._proc is not None:
+                if self._proc.is_alive():
+                    self._cancel.set()
+                    self._proc.join(1)
+                if self._proc.is_alive():
+                    self._proc.terminate()
+                    self._proc.join(1)
+            if self._conn is not None:
+                try:
+                    self._conn.close()
+                except Exception:
+                    pass
 
 
 class LibraryDialog(QDialog):
@@ -968,5 +983,10 @@ class LibraryDialog(QDialog):
     def closeEvent(self, ev):
         self._cancel_content_search()
         if self._content_worker is not None:
-            self._content_worker.wait(1500)
+            # إلغاء تعاوني وانتظار محدود؛ لا انتظار بلا نهاية.
+            self._content_worker.requestInterruption()
+            if not self._content_worker.wait(4000):
+                self._content_worker.terminate()
+                self._content_worker.wait(1000)
+            self._content_worker = None
         super().closeEvent(ev)

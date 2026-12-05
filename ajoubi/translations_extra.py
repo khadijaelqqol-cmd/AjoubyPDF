@@ -38,6 +38,12 @@ EXTRA = {
                             "3) أعد تشغيل Ajouby PDF.\n\n"
                             "أو أضف مسار tesseract.exe إلى PATH، أو اضبط "
                             "pytesseract.pytesseract.tesseract_cmd.",
+        "signed_save_warning": "هذا المستند يحتوي توقيعاً رقمياً. الحفظ إلى "
+                               "مسار مختلف أو إعادة الحفظ الكامل قد يُبطل "
+                               "التوقيع. هل تريد المتابعة؟",
+        "signed_edit_warning": "هذا المستند يحتوي توقيعاً رقمياً. حفظ "
+                               "التعديلات قد يُبطل التوقيع حتى مع الحفظ "
+                               "التزايدي. هل تريد المتابعة؟",
         "undo_memory": "حد ذاكرة التراجع والإعادة",
         "undo_memory_mb": "الحد الأقصى لذاكرة التراجع والإعادة معاً لكل تبويب "
                           "(ميغابايت):",
@@ -103,6 +109,12 @@ EXTRA = {
         "library_content_hint": "Search full PDF text (may take a moment "
                                 "for large libraries)",
         "library_searching_content": "Searching inside files...",
+        "signed_save_warning": "This document contains a digital signature. "
+                               "Saving to a different path or a full rewrite "
+                               "may invalidate it. Continue anyway?",
+        "signed_edit_warning": "This document contains a digital signature. "
+                               "Saving changes may invalidate it even with an "
+                               "incremental save. Continue anyway?",
     },
     "fr": {
         "tab_new": "Ouvrir dans un nouvel onglet",

@@ -9,6 +9,8 @@
 """
 
 import os
+import shutil
+import time
 from contextlib import contextmanager
 from html import escape as html_escape
 
@@ -24,11 +26,11 @@ from .qt_compat import (
     QGridLayout, QListWidget, QListWidgetItem, QToolBar, QStatusBar,
     QFileDialog, QMessageBox, QInputDialog, QSpinBox, QLineEdit, QToolButton,
     QSizePolicy, QSplitter, QDialog, dialog_exec, QFrame, QMenu, QTabBar,
-    QHBoxLayout,
+    QHBoxLayout, QProgressDialog,
     app_png_path,
 )
 
-from . import i18n, pdf_ops
+from . import i18n, pdf_ops, proc_tasks
 from . import __version__, APP_NAME, ORG_NAME
 from .dialogs import SplitDialog, FormsDialog, GuideDialog
 from .library import LibraryStore, LibraryDialog
@@ -434,6 +436,11 @@ class MainWindow(QMainWindow):
         self._sidebar_forced = False
         self._sidebar_auto_hidden = False
         self._searching = False
+        self._task_proc = None
+        self._task_conn = None
+        self._task_cancel = None
+        self._task_timer = None
+        self._task_dialog = None
         self._first_show = True
         self.recent = self._load_recent()
         self.library = LibraryStore(self.settings)
@@ -1253,6 +1260,65 @@ class MainWindow(QMainWindow):
             QApplication.restoreOverrideCursor()
             self.status.clearMessage()
 
+    def _run_task(self, label, target, args, on_success):
+        """يشغّل عملية PDF ثقيلة في عملية منفصلة (multiprocessing)."""
+        if self._task_proc is not None:
+            return
+        proc, conn, cancel = proc_tasks.start_process(target, args)
+        dlg = QProgressDialog(label, i18n.tr("cancel"), 0, 0, self)
+        dlg.setWindowTitle(i18n.tr("app_title"))
+        dlg.setWindowModality(Qt.ApplicationModal)
+        dlg.setMinimumDuration(0)
+        dlg.setAutoClose(False)
+        dlg.setAutoReset(False)
+        dlg.canceled.connect(cancel.set)
+        dlg.rejected.connect(cancel.set)
+        dlg.show()
+        timer = QTimer(self)
+        timer.setInterval(100)
+        self._task_proc = proc
+        self._task_conn = conn
+        self._task_cancel = cancel
+        self._task_timer = timer
+        self._task_dialog = dlg
+
+        def cleanup():
+            timer.stop()
+            timer.deleteLater()
+            dlg.close()
+            dlg.deleteLater()
+            self._task_proc = None
+            self._task_conn = None
+            self._task_cancel = None
+            self._task_timer = None
+            self._task_dialog = None
+
+        def poll():
+            if self._task_proc is not proc:
+                return
+            try:
+                if conn.poll():
+                    ok, payload = conn.recv()
+                    conn.close()
+                    proc.join(1)
+                    cleanup()
+                    if ok:
+                        on_success(payload)
+                    elif not cancel.is_set() and payload != "cancelled":
+                        self._error(str(payload))
+                    return
+            except (EOFError, OSError):
+                pass
+            if not proc.is_alive():
+                conn.close()
+                proc.join(0.2)
+                cleanup()
+                if not cancel.is_set():
+                    self._error(i18n.tr("error_title"))
+
+        timer.timeout.connect(poll)
+        timer.start()
+
     def _dialog_dir(self):
         return self.settings.value("last_dir", "")
 
@@ -1439,51 +1505,192 @@ class MainWindow(QMainWindow):
         QTimer.singleShot(0, self._apply_fit)
         return True
 
-    def _reopen_saved(self):
-        """إعادة فتح الملف بعد الحفظ مع إعادة توثيق كلمة المرور إن وجدت"""
-        doc = fitz.open(self.file_path)
-        if doc.needs_pass and self._password:
-            doc.authenticate(self._password)
+    def _open_saved(self, path):
+        """فتح ملف محفوظ مع إعادة توثيق كلمة المرور (حتى كلمة فارغة)."""
+        with pdf_ops.FITZ_LOCK:
+            doc = fitz.open(path)
+        if doc.needs_pass:
+            if self._password is None or not doc.authenticate(self._password):
+                doc.close()
+                raise PermissionError("saved file requires a password")
         return doc
+
+    def _reopen_saved(self):
+        """إعادة فتح الملف الحالي بعد الحفظ مع إعادة توثيق كلمة المرور."""
+        return self._open_saved(self.file_path)
+
+    def _doc_is_signed(self):
+        try:
+            return bool(self.doc and pdf_ops.pdf_has_signature(self.doc))
+        except Exception:
+            return False
+
+    @staticmethod
+    def _same_prefix(path_a, path_b, size):
+        try:
+            with open(path_a, "rb") as fa, open(path_b, "rb") as fb:
+                left = size
+                while left > 0:
+                    chunk = fa.read(min(1 << 20, left))
+                    if not chunk or fb.read(len(chunk)) != chunk:
+                        return False
+                    left -= len(chunk)
+            return True
+        except OSError:
+            return False
+
+    def _save_signed_incremental_atomic(self, dest):
+        """حفظ تزايدي على نسخة مؤقتة ثم استبدال الأصل بعد التحقق.
+
+        لا يُلمس الملف الأصلي حتى ينجح الحفظ والتحقق. عند أي فشل يُعاد
+        فتح الأصل ويبقى كما هو.
+        """
+        folder = os.path.dirname(dest) or os.getcwd()
+        tmp = os.path.join(folder, "." + os.path.basename(dest) + ".ajouby_inc_tmp")
+        try:
+            if os.path.exists(tmp):
+                os.remove(tmp)
+            shutil.copyfile(dest, tmp)
+            original_size = os.path.getsize(dest)
+            before_count = pdf_ops.pdf_signature_count(self.doc)
+            before_signed = pdf_ops.pdf_has_signature(self.doc)
+            old_name = self.doc.name
+            try:
+                self.doc._name = tmp
+                with pdf_ops.FITZ_LOCK:
+                    self.doc.save(tmp, incremental=True,
+                                  encryption=fitz.PDF_ENCRYPT_KEEP)
+            finally:
+                self.doc._name = old_name
+
+            # تحقق: الملف المؤقت سليم، بايتات الأصل لم تتغير، والتوقيعات باقية.
+            check = self._open_saved(tmp)
+            try:
+                if check.page_count <= 0:
+                    raise ValueError("saved document is empty")
+                after_count = pdf_ops.pdf_signature_count(check)
+                if before_count and after_count < before_count:
+                    raise ValueError("signature lost during incremental save")
+                if before_signed and not pdf_ops.pdf_has_signature(check):
+                    raise ValueError("signature not detected after save")
+            finally:
+                check.close()
+            if not self._same_prefix(dest, tmp, original_size):
+                raise ValueError("incremental save changed original bytes")
+
+            with pdf_ops.FITZ_LOCK:
+                self.doc.close()
+            try:
+                os.replace(tmp, dest)
+            except Exception:
+                self.doc = self._reopen_saved()
+                if 0 <= self._active_tab < len(self._tab_states):
+                    self._tab_states[self._active_tab].doc = self.doc
+                raise
+            self.file_path = dest
+            self.doc = self._open_saved(dest)
+            return True
+        finally:
+            if os.path.exists(tmp):
+                try:
+                    os.remove(tmp)
+                except OSError:
+                    pass
+
+    def _save_document_to(self, dest):
+        """حفظ ذرّي: ملف مؤقت ثم استبدال، مع الحفاظ على التشفير الأصلي.
+
+        لا يُستبدل الملف الأصلي إلا بعد نجاح الحفظ والتحقق من الملف المؤقت،
+        لذلك لا تفقد البيانات إذا فشل الحفظ في منتصفه.
+        """
+        dest = os.path.abspath(dest)
+        old_path = self.file_path
+        same_path = bool(old_path) and (
+            os.path.normcase(os.path.abspath(old_path)) ==
+            os.path.normcase(dest))
+        if self._doc_is_signed():
+            can_incremental = same_path and bool(
+                getattr(self.doc, "can_save_incrementally", lambda: False)())
+            if can_incremental:
+                if self.dirty:
+                    ret = QMessageBox.warning(
+                        self, i18n.tr("app_title"),
+                        i18n.tr("signed_edit_warning"),
+                        QMessageBox.Save | QMessageBox.Cancel)
+                    if ret != QMessageBox.Save:
+                        return False
+                # الحفظ التزايدي على نسخة مؤقتة ثم استبدال ذرّي.
+                return self._save_signed_incremental_atomic(dest)
+            ret = QMessageBox.warning(
+                self, i18n.tr("app_title"),
+                i18n.tr("signed_save_warning"),
+                QMessageBox.Save | QMessageBox.Cancel)
+            if ret != QMessageBox.Save:
+                return False
+        folder = os.path.dirname(dest) or os.getcwd()
+        tmp = os.path.join(folder, "." + os.path.basename(dest) + ".ajouby_tmp")
+        try:
+            with pdf_ops.FITZ_LOCK:
+                # KEEP يحافظ على تشفير المستند وكلمات مروره بدل إزالته.
+                self.doc.save(tmp, garbage=3, deflate=True,
+                              encryption=fitz.PDF_ENCRYPT_KEEP)
+            check = self._open_saved(tmp)
+            try:
+                if check.page_count <= 0:
+                    raise ValueError("saved document is empty")
+            finally:
+                check.close()
+            with pdf_ops.FITZ_LOCK:
+                self.doc.close()
+            try:
+                os.replace(tmp, dest)
+            except Exception:
+                # الملف الأصلي ما زال سليماً: أعد فتحه قبل تمرير الخطأ.
+                self.doc = self._reopen_saved()
+                raise
+            self.file_path = dest
+            try:
+                self.doc = self._open_saved(dest)
+            except Exception:
+                self.file_path = old_path
+                self.doc = self._reopen_saved() if old_path else None
+                raise
+            return True
+        finally:
+            if os.path.exists(tmp):
+                try:
+                    os.remove(tmp)
+                except OSError:
+                    pass
+
+    def _after_saved(self, path):
+        self._cache_page_sizes()
+        self.dirty = False
+        if 0 <= self._active_tab < len(self._tab_states):
+            st = self._tab_states[self._active_tab]
+            st.doc = self.doc
+            st.file_path = path
+            st.dirty = False
+            st.password = self._password
+            st.page_sizes = list(self._page_sizes)
+        self._remember_dir(path)
+        self._update_title()
+        self._update_tab_titles()
+        self._update_actions_enabled()
+        self._info("saved")
 
     def save(self):
         if not self.doc:
             return False
         if not self.file_path:
             return self.save_as()
-        tmp = self.file_path + ".ajouby_tmp"
         try:
-            self.doc.save(tmp, garbage=3, deflate=True)
-            self.doc.close()
-            try:
-                os.replace(tmp, self.file_path)
-            except Exception:
-                # إعادة فتح النسخة الأصلية حتى لا يبقى المستند مغلقاً
-                self.doc = self._reopen_saved()
-                raise
-            self.doc = self._reopen_saved()
-            self._cache_page_sizes()
-            self.dirty = False
-            if 0 <= self._active_tab < len(self._tab_states):
-                st = self._tab_states[self._active_tab]
-                st.doc = self.doc
-                st.dirty = False
-                st.page_sizes = list(self._page_sizes)
-            self._update_title()
-            self._update_tab_titles()
-            self._info("saved")
+            with self._busy(i18n.tr("save")):
+                if not self._save_document_to(self.file_path):
+                    return False
+            self._after_saved(self.file_path)
             return True
         except Exception as e:
-            if os.path.exists(tmp):
-                try:
-                    os.remove(tmp)
-                except OSError:
-                    pass
-            if self.doc is None or self.doc.is_closed:
-                try:
-                    self.doc = self._reopen_saved()
-                except Exception:
-                    self.doc = None
             self._error(str(e))
             return False
 
@@ -1499,19 +1706,10 @@ class MainWindow(QMainWindow):
             return False
         try:
             with self._busy(i18n.tr("save")):
-                self.doc.save(path, garbage=3, deflate=True)
-            self.file_path = path
-            self.dirty = False
-            if 0 <= self._active_tab < len(self._tab_states):
-                st = self._tab_states[self._active_tab]
-                st.file_path = path
-                st.dirty = False
-            self._remember_dir(path)
+                if not self._save_document_to(path):
+                    return False
             self._add_recent(path)
-            self._update_title()
-            self._update_tab_titles()
-            self._update_actions_enabled()
-            self._info("saved")
+            self._after_saved(path)
             return True
         except Exception as e:
             self._error(str(e))
@@ -1524,7 +1722,10 @@ class MainWindow(QMainWindow):
         if not self.doc:
             return None
         try:
-            return self.doc.tobytes(garbage=0, deflate=False)
+            # KEEP يمنع tobytes من إزالة تشفير المستند (وهو ما كان يفقد
+            # الحماية عند أول عملية تراجع/تدوير قبل الحفظ).
+            return self.doc.tobytes(garbage=0, deflate=False,
+                                    encryption=fitz.PDF_ENCRYPT_KEEP)
         except Exception:
             return None
 
@@ -1575,9 +1776,12 @@ class MainWindow(QMainWindow):
 
     def _load_doc_bytes(self, data, page):
         try:
-            doc = fitz.open("pdf", data)
-            if doc.needs_pass and self._password:
-                doc.authenticate(self._password)
+            with pdf_ops.FITZ_LOCK:
+                doc = fitz.open("pdf", data)
+            if doc.needs_pass:
+                if self._password is None or not doc.authenticate(self._password):
+                    doc.close()
+                    raise PermissionError("document requires a password")
         except Exception as e:
             self._error(str(e))
             return False
@@ -1823,16 +2027,17 @@ class MainWindow(QMainWindow):
         if lbl.height() <= 1:
             return
         try:
-            page = self.doc[i]
-            rect = page.rect
-            scale = self.zoom
-            if rect.width and rect.height:
-                pixels = rect.width * rect.height * scale * scale
-                if pixels > MAX_RENDER_PIXELS:
-                    scale = (MAX_RENDER_PIXELS /
-                             (rect.width * rect.height)) ** 0.5
-            pix = page.get_pixmap(matrix=fitz.Matrix(scale, scale),
-                                  alpha=False)
+            with pdf_ops.FITZ_LOCK:
+                page = self.doc[i]
+                rect = page.rect
+                scale = self.zoom
+                if rect.width and rect.height:
+                    pixels = rect.width * rect.height * scale * scale
+                    if pixels > MAX_RENDER_PIXELS:
+                        scale = (MAX_RENDER_PIXELS /
+                                 (rect.width * rect.height)) ** 0.5
+                pix = page.get_pixmap(matrix=fitz.Matrix(scale, scale),
+                                      alpha=False)
             pm = QPixmap.fromImage(self._pix_to_qimage(pix))
             del pix
             if pm.isNull() or pm.width() < 2:
@@ -1907,9 +2112,10 @@ class MainWindow(QMainWindow):
         cached = self._thumb_cache.get(index)
         if cached is not None:
             return cached
-        page = self.doc[index]
-        z = THUMB_WIDTH / max(1.0, page.rect.width)
-        pix = page.get_pixmap(matrix=fitz.Matrix(z, z), alpha=False)
+        with pdf_ops.FITZ_LOCK:
+            page = self.doc[index]
+            z = THUMB_WIDTH / max(1.0, page.rect.width)
+            pix = page.get_pixmap(matrix=fitz.Matrix(z, z), alpha=False)
         pm = QPixmap.fromImage(self._pix_to_qimage(pix))
         del pix
 
@@ -2228,19 +2434,25 @@ class MainWindow(QMainWindow):
         QApplication.setOverrideCursor(Qt.WaitCursor)
         self.status.showMessage(i18n.tr("searching"))
         self.find_edit.setEnabled(False)
+        last_pump = time.monotonic()
         try:
             for i in range(self.page_count()):
                 if self.doc is None:
                     break
                 try:
-                    hits = self.doc[i].search_for(text)
+                    with pdf_ops.FITZ_LOCK:
+                        hits = self.doc[i].search_for(text)
                 except Exception:
                     hits = []
                 if hits:
                     self.search_hits[i] = hits
                     total += len(hits)
-                if i % 20 == 0:
+                # processEvents مكلف؛ ننفّذه كل ~100ms بدل كل 20 صفحة
+                # فيبقى البحث أسرع والواجهة مستجيبة.
+                now = time.monotonic()
+                if now - last_pump >= 0.1:
                     QApplication.processEvents()
+                    last_pump = now
         finally:
             self._searching = False
             QApplication.restoreOverrideCursor()
@@ -2494,12 +2706,11 @@ class MainWindow(QMainWindow):
         out = self._out_save_path("compressed.pdf")
         if not out:
             return
-        try:
-            with self._busy(i18n.tr("compress")):
-                pdf_ops.compress_pdf(self.file_path, out)
-            self._info("compressed")
-        except Exception as e:
-            self._error(str(e))
+        self._run_task(
+            i18n.tr("compress"),
+            proc_tasks.compress_worker,
+            (self.file_path, out, self._password),
+            lambda _result: self._info("compressed"))
 
     def protect_file(self):
         if not self._need_file():
@@ -2692,13 +2903,11 @@ class MainWindow(QMainWindow):
         out = self._out_save_path("ocr.pdf")
         if not out:
             return
-        try:
-            with self._busy(i18n.tr("ocr")):
-                pdf_ops.ocr_pdf(self.file_path, out, code, dpi=300, psm=3)
-            self._remember_dir(out)
-            self._info("ocr_done")
-        except Exception as e:
-            self._error(str(e))
+        self._run_task(
+            i18n.tr("ocr"),
+            proc_tasks.ocr_worker,
+            (self.file_path, out, code, self._password),
+            lambda _result: (self._remember_dir(out), self._info("ocr_done")))
 
     # ------------------------------------------------------------------
     # اللغة والمساعدة
@@ -2853,6 +3062,16 @@ class MainWindow(QMainWindow):
                     return
         self.settings.setValue("geometry", self.saveGeometry())
         self.settings.setValue("sidebar_visible", self._sidebar_user_visible)
+        if self._task_proc is not None:
+            # إلغاء تعاوني ثم انتظار محدود، وليس انتظاراً بلا نهاية.
+            if self._task_cancel is not None:
+                self._task_cancel.set()
+            if self._task_proc.is_alive():
+                self._task_proc.join(2)
+            if self._task_proc.is_alive():
+                self._task_proc.terminate()
+                self._task_proc.join(1)
+            self._task_proc = None
         for st in self._tab_states:
             if st.doc is not None:
                 try:
