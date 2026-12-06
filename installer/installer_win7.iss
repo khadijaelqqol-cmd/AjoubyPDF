@@ -11,8 +11,8 @@
 [Setup]
 AppId={{DE803BB5-074B-445C-9631-7C10310ECAC1}
 AppName=Ajouby PDF
-AppVersion=1.5.1
-AppVerName=Ajouby PDF 1.5.1
+AppVersion=1.6.0
+AppVerName=Ajouby PDF 1.6.0
 AppPublisher=Ajouby
 DefaultDirName={autopf}\AjoubyPDF
 DefaultGroupName=Ajouby PDF
@@ -34,11 +34,11 @@ ChangesAssociations=yes
 CloseApplications=yes
 MinVersion=6.1sp1
 PrivilegesRequiredOverridesAllowed=commandline
-VersionInfoVersion=1.5.1.0
+VersionInfoVersion=1.6.0.0
 VersionInfoCompany=Ajouby
 VersionInfoDescription=Ajouby PDF Setup (Windows 7/8)
 VersionInfoProductName=Ajouby PDF
-VersionInfoProductVersion=1.5.1
+VersionInfoProductVersion=1.6.0
 ; Optional code signing: define a sign tool in the Inno Setup IDE and compile
 ; with /DSIGNTOOL=<name>. Without a real certificate the output stays UNSIGNED.
 #ifdef SIGNTOOL

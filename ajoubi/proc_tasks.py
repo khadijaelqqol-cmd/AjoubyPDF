@@ -9,11 +9,7 @@ import multiprocessing
 import os
 import unicodedata
 
-try:
-    import pymupdf as fitz  # PyMuPDF >= 2.0
-except ImportError:
-    import fitz  # إصدارات أقدم
-
+from .fitz_lazy import fitz
 from . import pdf_ops
 
 _AR_SEARCH_MAP = str.maketrans({
@@ -73,9 +69,9 @@ def content_search_worker(conn, cancel, items, query):
             path = item.get("path")
             if not path or not os.path.exists(path):
                 continue
-            chunks = []
+            remaining = set(tokens)
             size = 0
-            matched = False
+            matched = not remaining
             doc = None
             try:
                 doc = fitz.open(path)
@@ -85,10 +81,15 @@ def content_search_worker(conn, cancel, items, query):
                         _send(conn, False, "cancelled")
                         return
                     text = doc[page_no].get_text("text")
-                    chunks.append(_search_key(text))
+                    page_key = _search_key(text)
                     size += len(text)
-                    if all(token in " ".join(chunks) for token in tokens):
-                        matched = True
+                    if remaining:
+                        # الكلمات لا تحتوي فراغات، لذا يكفي فحص كل صفحة
+                        # وحدها: يمنع إعادة دمج النص المتراكم كل صفحة.
+                        remaining.difference_update(
+                            [token for token in remaining if token in page_key])
+                        matched = not remaining
+                    if matched:
                         break
                     if size >= CONTENT_MAX_CHARS:
                         break

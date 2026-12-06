@@ -1,6 +1,6 @@
 # Ajouby PDF — Installation Guide
 
-This guide walks through installing **Ajouby PDF 1.5.1** on Windows, including the language choices at the start of setup.
+This guide walks through installing **Ajouby PDF 1.6.0** on Windows, including the language choices at the start of setup.
 
 ---
 

@@ -4,7 +4,7 @@
 
 A lightweight Windows desktop PDF reader and editor in the spirit of Adobe Acrobat, with a simple, child-friendly interface, full RTL support, and **19 languages**.
 
-`Version 1.5.1` · `Windows 7 / 8 / 10 / 11 (64-bit)` · `19 languages` · `Arabic RTL`
+`Version 1.6.0` · `Windows 7 / 8 / 10 / 11 (64-bit)` · `19 languages` · `Arabic RTL`
 
 ---
 
@@ -45,14 +45,13 @@ Step-by-step: [Install guide](docs/INSTALL.en.md) · [دليل التثبيت ب
 
 ---
 
-## What's new in 1.5.1
+## What's new in 1.6.0
 
-- **Stronger signature detection**: no longer relies on `SigFlags` alone; it scans `AcroForm`, `/FT /Sig`, `/V` and `/ByteRange` fields plus all objects, so hidden, multiple and unregistered signatures are detected.
-- **Atomic incremental save**: a signed document is saved to a temporary copy, then checked for validity, retained signatures and unchanged original bytes before replacement. On failure the original stays untouched.
-- **Clear P=3 limits**: signatures remain cryptographically valid after an edit, but PyMuPDF's incremental update rewrites the page object, so pyHanko classifies the P=3 edit as `OTHER`. The app never claims the edit is DocMDP-accepted; it warns explicitly before saving.
-- **OCR documentation**: Tesseract and the `ara`, `fra`, `eng` pack requirements are documented in the README and install guide, with a clear message when a pack is missing.
-- **Final EXE test**: the actual frozen build was exercised with multiprocessing, OCR and missing-pack messages, alongside the signature and save tests.
-- **Release security**: SHA-256 for every release asset, a verification tool, and optional EXE signing support when a real certificate is available. Current files are unsigned.
+- **Faster startup**: PyMuPDF, the PDF library and guides load on first use instead of at launch, cutting startup time and initial memory use.
+- **Lighter memory and tabs**: page widgets are reused, off-screen thumbnails are released, and document resources are freed as soon as a tab closes while each tab keeps its own state.
+- **Smarter search**: valid results are reused, long searches can be cancelled, and cached results are invalidated automatically after any document edit.
+- **Stability and diagnostics**: multiprocessing workers and pipes are cleaned up on close, with a rotating error log that never contains passwords or PDF contents.
+- **Full compatibility**: all 1.5.1 features, languages, RTL, PySide2/PySide6 and Windows 7/10/11 remain supported.
 
 Full history: [CHANGELOG.md](CHANGELOG.md)
 
@@ -158,7 +157,7 @@ python scripts\release_security.py verify
 
 `package_release.py` refuses installers whose Windows `ProductVersion` does
 not match the application version, so an old build cannot be published as
-1.5.1.
+1.6.0.
 
 Optional signing requires a real certificate; without one the files stay
 unsigned:
@@ -170,7 +169,7 @@ python scripts\release_security.py status
 python scripts\release_security.py sign release\installers\*.exe
 ```
 
-Output: `dist\AjoubyPDF-1.5.1-source.zip` - see [release/README.md](release/README.md).
+Output: `dist\AjoubyPDF-1.6.0-source.zip` - see [release/README.md](release/README.md).
 
 ---
 
@@ -234,4 +233,4 @@ python tests/test_installer_languages.py
 
 ---
 
-Made with ❤️ — **Ajouby PDF** 1.5.1
+Made with ❤️ — **Ajouby PDF** 1.6.0

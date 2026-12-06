@@ -11,10 +11,7 @@ import re
 import shutil
 import threading
 
-try:
-    import pymupdf as fitz  # PyMuPDF >= 2.0
-except ImportError:
-    import fitz  # إصدارات أقدم
+from .fitz_lazy import fitz  # يُحمَّل PyMuPDF عند أول عملية PDF
 
 # MuPDF يُهيَّأ بوضع single-threaded، لذلك تُسلسَل كل استدعاءات PyMuPDF
 # المشتركة بين خيط الواجهة وخيوط المهام الخلفية عبر قفل واحد.

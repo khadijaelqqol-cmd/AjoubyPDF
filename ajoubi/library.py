@@ -13,10 +13,7 @@ import os
 import unicodedata
 from functools import lru_cache
 
-try:
-    import pymupdf as fitz  # PyMuPDF >= 2.0
-except ImportError:
-    import fitz  # إصدارات أقدم
+from .fitz_lazy import fitz
 
 from .qt_compat import (
     Qt, QSize, QRectF, QTimer, QFileDialog, QMessageBox, QInputDialog,
@@ -655,6 +652,9 @@ class LibraryDialog(QDialog):
     def _start_content_search(self):
         query = _search_key(self.search.text())
         if not self.content_btn.isChecked() or not query.split():
+            return
+        if query == self._content_query and not self._content_pending:
+            self.status.clear()
             return
         if self._content_worker is not None and self._content_worker.isRunning():
             self._content_pending = True

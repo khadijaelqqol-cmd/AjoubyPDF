@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""التحقق من تطابق الإصدار 1.5.1 في الكود والتوثيق والمثبّتات."""
+"""التحقق من تطابق الإصدار 1.6.0 في الكود والتوثيق والمثبّتات."""
 
 import os
 import re
@@ -15,7 +15,7 @@ sys.path.insert(0, root)
 
 from ajoubi import __version__  # noqa: E402
 
-VERSION = "1.5.1"
+VERSION = "1.6.0"
 assert __version__ == VERSION, __version__
 
 
@@ -48,7 +48,7 @@ for relative in ("README.md", "README.en.md", "docs/INSTALL.md",
                  "docs/INSTALL.en.md"):
     assert not re.search(r"1\.4\.0", read(relative)), relative
 
-# دليل النشر يجب أن يوضح أن المثبّتات الحالية 1.5.1 وغير موقّعة.
+# دليل النشر يجب أن يوضح أن المثبّتات الحالية 1.6.0 وغير موقّعة.
 release_doc = read("release/README.md")
 assert VERSION in release_doc and "ProductVersion" in release_doc
 assert "غير موقّعة" in release_doc

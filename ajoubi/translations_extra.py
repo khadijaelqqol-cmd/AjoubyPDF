@@ -23,6 +23,7 @@ EXTRA = {
         "dark_mode": "الوضع الليلي",
         "dark_mode_on": "تم تفعيل الوضع الليلي",
         "dark_mode_off": "تم إيقاف الوضع الليلي",
+        "search_cancelled": "تم إلغاء البحث",
         "ocr_auto": "العربية + الفرنسية + الإنجليزية",
         "ocr_missing_lang": "حزم اللغة التالية غير مثبتة في Tesseract: {0}\n"
                             "سيتم استخدام المتوفر فقط. لتثبيت الحزمة نزّل ملف "
@@ -77,6 +78,7 @@ EXTRA = {
         "dark_mode": "Dark mode",
         "dark_mode_on": "Dark mode enabled",
         "dark_mode_off": "Dark mode disabled",
+        "search_cancelled": "Search cancelled",
         "ocr_auto": "Arabic + French + English",
         "ocr_missing_lang": "These Tesseract language packs are not "
                             "installed: {0}\nOnly the available ones will "
@@ -134,6 +136,7 @@ EXTRA = {
         "dark_mode": "Mode sombre",
         "dark_mode_on": "Mode sombre activé",
         "dark_mode_off": "Mode sombre désactivé",
+        "search_cancelled": "Recherche annulée",
         "ocr_auto": "Arabe + français + anglais",
         "ocr_missing_lang": "Ces packs de langue Tesseract ne sont pas "
                             "installés : {0}\nSeuls les packs disponibles "

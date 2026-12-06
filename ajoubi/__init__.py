@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """اجوبي PDF - قارئ ومحرر ملفات PDF متعدد اللغات"""
 
-__version__ = "1.5.1"
+__version__ = "1.6.0"
 APP_NAME = "Ajouby PDF"
 ORG_NAME = "Ajouby"

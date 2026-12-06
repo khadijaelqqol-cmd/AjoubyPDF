@@ -9,7 +9,7 @@ from .qt_compat import (
     QButtonGroup, QTextBrowser, QPixmap,
 )
 
-from . import i18n, guide
+from . import i18n
 
 
 class SplitDialog(QDialog):
@@ -153,6 +153,7 @@ class GuideDialog(QDialog):
 
     def __init__(self, parent=None, lang=None):
         super().__init__(parent)
+        from . import guide
         code = lang or i18n.get_language()
         self.setObjectName("guideDialog")
         self.setWindowTitle(i18n.tr("guide"))

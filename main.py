@@ -159,6 +159,9 @@ def _run_selftest(out_path):
 def main():
     import multiprocessing
     multiprocessing.freeze_support()
+    from ajoubi import error_log
+    error_log.configure()
+    error_log.install_excepthook()
     if "--selftest" in sys.argv:
         sys.exit(_run_selftest(_selftest_out(sys.argv)))
     enable_high_dpi()

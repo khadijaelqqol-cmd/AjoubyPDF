@@ -14,10 +14,7 @@ import time
 from contextlib import contextmanager
 from html import escape as html_escape
 
-try:
-    import pymupdf as fitz  # PyMuPDF >= 2.0
-except ImportError:
-    import fitz  # إصدارات أقدم
+from .fitz_lazy import fitz
 
 from .qt_compat import (
     Qt, QSettings, QRectF, QSize, QAction, QActionGroup, QImage, QPixmap,
@@ -32,8 +29,6 @@ from .qt_compat import (
 
 from . import i18n, pdf_ops, proc_tasks
 from . import __version__, APP_NAME, ORG_NAME
-from .dialogs import SplitDialog, FormsDialog, GuideDialog
-from .library import LibraryStore, LibraryDialog
 from .theme import (
     icon as theme_icon, card_icon, CARD_COLORS, build_qss, set_dark,
 )
@@ -64,6 +59,23 @@ TOOL_MODES = tuple(TOOL_KEYS.keys())
 
 def _clamp(value, low, high):
     return max(low, min(high, value))
+
+
+class _LazyLibraryStore:
+    """يبني فهرس المكتبة عند أول استخدام فقط (بدل إبطاء بدء التشغيل)."""
+
+    def __init__(self, settings):
+        self._settings = settings
+        self._store = None
+
+    def _load(self):
+        if self._store is None:
+            from .library import LibraryStore
+            self._store = LibraryStore(self._settings)
+        return self._store
+
+    def __getattr__(self, name):
+        return getattr(self._load(), name)
 
 
 # ======================================================================
@@ -436,6 +448,7 @@ class MainWindow(QMainWindow):
         self._sidebar_forced = False
         self._sidebar_auto_hidden = False
         self._searching = False
+        self._search_cancel = False
         self._task_proc = None
         self._task_conn = None
         self._task_cancel = None
@@ -443,7 +456,7 @@ class MainWindow(QMainWindow):
         self._task_dialog = None
         self._first_show = True
         self.recent = self._load_recent()
-        self.library = LibraryStore(self.settings)
+        self.library = _LazyLibraryStore(self.settings)  # فهرس كسول
 
         # حالة التبويبات: كل مستند مفتوح له حالته الخاصة (صفحة/تكبير/تراجع)
         self._tab_states = [_TabState()]
@@ -558,9 +571,12 @@ class MainWindow(QMainWindow):
             self.search_hits = dict(st.search_hits)
             self._page_sizes = list(st.page_sizes)
             self._thumb_cache = {}
-            self._thumb_loaded = set()
-            self._clear_pages()
+            # أعد استخدام عناصر الصفحات والصور المصغرة نفسها عند تساوي العدد
+            for lbl in self.page_labels:
+                lbl.clear()
             self._rebuild_thumb_items()
+            if not self.doc:
+                self._clear_pages()
             self._show_document(bool(self.doc))
             if self.doc:
                 self.page_spin.setRange(1, max(1, self.page_count()))
@@ -1236,6 +1252,10 @@ class MainWindow(QMainWindow):
 
     def _mark_dirty(self):
         self.dirty = True
+        # أي تعديل يبطل نتائج البحث المحفوظة (منع نتائج قديمة عند إعادة البحث)
+        self.search_hits = {}
+        if 0 <= self._active_tab < len(self._tab_states):
+            self._tab_states[self._active_tab].search_hits = {}
         if 0 <= self._active_tab < len(self._tab_states):
             self._tab_states[self._active_tab].dirty = True
         self._update_title()
@@ -1246,6 +1266,11 @@ class MainWindow(QMainWindow):
         self.status.showMessage(i18n.tr(key), 5000)
 
     def _error(self, detail=""):
+        try:
+            from . import error_log
+            error_log.log_error(detail or "unknown error")
+        except Exception:
+            pass
         QMessageBox.critical(self, i18n.tr("error_title"),
                              detail or i18n.tr("error_title"))
 
@@ -1264,7 +1289,11 @@ class MainWindow(QMainWindow):
         """يشغّل عملية PDF ثقيلة في عملية منفصلة (multiprocessing)."""
         if self._task_proc is not None:
             return
-        proc, conn, cancel = proc_tasks.start_process(target, args)
+        try:
+            proc, conn, cancel = proc_tasks.start_process(target, args)
+        except Exception as exc:
+            self._error(str(exc))
+            return
         dlg = QProgressDialog(label, i18n.tr("cancel"), 0, 0, self)
         dlg.setWindowTitle(i18n.tr("app_title"))
         dlg.setWindowModality(Qt.ApplicationModal)
@@ -1282,7 +1311,16 @@ class MainWindow(QMainWindow):
         self._task_timer = timer
         self._task_dialog = dlg
 
-        def cleanup():
+        def finish():
+            if proc.is_alive():
+                proc.join(1)
+            if proc.is_alive():
+                proc.terminate()
+                proc.join(1)
+            try:
+                conn.close()
+            except Exception:
+                pass
             timer.stop()
             timer.deleteLater()
             dlg.close()
@@ -1297,22 +1335,28 @@ class MainWindow(QMainWindow):
             if self._task_proc is not proc:
                 return
             try:
-                if conn.poll():
+                ready = conn.poll()
+            except Exception:
+                ready = False
+            if ready:
+                try:
                     ok, payload = conn.recv()
-                    conn.close()
-                    proc.join(1)
-                    cleanup()
-                    if ok:
-                        on_success(payload)
-                    elif not cancel.is_set() and payload != "cancelled":
-                        self._error(str(payload))
+                except Exception as exc:
+                    finish()
+                    if not cancel.is_set():
+                        self._error(str(exc) or i18n.tr("error_title"))
                     return
-            except (EOFError, OSError):
-                pass
+                finish()
+                if ok:
+                    try:
+                        on_success(payload)
+                    except Exception as exc:
+                        self._error(str(exc))
+                elif not cancel.is_set() and payload != "cancelled":
+                    self._error(str(payload))
+                return
             if not proc.is_alive():
-                conn.close()
-                proc.join(0.2)
-                cleanup()
+                finish()
                 if not cancel.is_set():
                     self._error(i18n.tr("error_title"))
 
@@ -1882,6 +1926,22 @@ class MainWindow(QMainWindow):
         """إغلاق التبويب الحالي (يبقى البرنامج جاهزاً لفتح ملف آخر)."""
         return self.close_tab(self._active_tab)
 
+    @staticmethod
+    def _release_tab_resources(st):
+        """تحرير ذاكرة المستند فوراً عند إغلاق تبويبه."""
+        if st.doc is not None:
+            try:
+                st.doc.close()
+            except Exception:
+                pass
+            st.doc = None
+        st.search_hits.clear()
+        st.page_sizes = []
+        st.undo.clear()
+        st.redo.clear()
+        st.undo_bytes = 0
+        st.redo_bytes = 0
+
     def close_tab(self, index):
         if not (0 <= index < len(self._tab_states)):
             return False
@@ -1894,11 +1954,7 @@ class MainWindow(QMainWindow):
         if st.doc is not None and st.dirty:
             if not self._confirm_discard():
                 return False
-        if st.doc is not None:
-            try:
-                st.doc.close()
-            except Exception:
-                pass
+        self._release_tab_resources(st)
         self._tab_states.pop(index)
         self._remove_tab_widget(index)
 
@@ -2093,18 +2149,31 @@ class MainWindow(QMainWindow):
     # ------------------------------------------------------------------
     def _rebuild_thumb_items(self):
         self.thumb_list.blockSignals(True)
-        self.thumb_list.clear()
+        count = self.page_count() if self.doc else 0
+        if self.thumb_list.count() == count:
+            # نفس العدد: حدّث العناصر بدل حذفها وإعادة إنشائها (أسرع للتنقل)
+            for i in list(self._thumb_loaded):
+                item = self.thumb_list.item(i)
+                if item is not None:
+                    item.setIcon(QIcon())
+            for i in range(count):
+                item = self.thumb_list.item(i)
+                if item is not None:
+                    item.setToolTip(str(i + 1))
+                    item.setData(Qt.UserRole, i)
+        else:
+            self.thumb_list.clear()
+            if self.doc:
+                self._thumb_item_h = int(THUMB_WIDTH * 1.32) + 18
+                for i in range(count):
+                    item = QListWidgetItem()
+                    item.setSizeHint(QSize(THUMB_WIDTH + 12, self._thumb_item_h))
+                    item.setTextAlignment(Qt.AlignCenter)
+                    item.setToolTip(str(i + 1))
+                    item.setData(Qt.UserRole, i)
+                    self.thumb_list.addItem(item)
         self._thumb_cache = {}
         self._thumb_loaded = set()
-        if self.doc:
-            self._thumb_item_h = int(THUMB_WIDTH * 1.32) + 18
-            for i in range(self.page_count()):
-                item = QListWidgetItem()
-                item.setSizeHint(QSize(THUMB_WIDTH + 12, self._thumb_item_h))
-                item.setTextAlignment(Qt.AlignCenter)
-                item.setToolTip(str(i + 1))
-                item.setData(Qt.UserRole, i)
-                self.thumb_list.addItem(item)
         self.thumb_list.blockSignals(False)
         self._update_thumbs_visible()
 
@@ -2171,13 +2240,16 @@ class MainWindow(QMainWindow):
                 pass
             self._thumb_loaded.add(i)
 
-        # تحرير صور الصفحات البعيدة عن الشاشة
+        # تحرير صور الصفحات البعيدة عن الشاشة (ومنها ذاكرة التخزين المؤقت)
         for i in list(self._thumb_loaded):
             if i < start - 25 or i > end + 25:
                 item = self.thumb_list.item(i)
                 if item is not None:
                     item.setIcon(QIcon())
                 self._thumb_loaded.discard(i)
+        for i in list(self._thumb_cache):
+            if i < start - 25 or i > end + 25:
+                self._thumb_cache.pop(i, None)
 
     def _on_thumb_scroll(self, _value):
         self._update_thumbs_visible()
@@ -2416,28 +2488,55 @@ class MainWindow(QMainWindow):
         self.find_edit.setFocus()
         self.find_edit.selectAll()
 
+    def _request_search_cancel(self):
+        self._search_cancel = True
+
     def do_search(self):
         if not self.doc:
             return
         text = self.find_edit.text().strip()
+        st = (self._tab_states[self._active_tab]
+              if 0 <= self._active_tab < len(self._tab_states) else None)
+        if text and st is not None and st.search_text == text and st.search_hits:
+            # نفس النص والنتائج صالحة: لا تُعِد مسح الصفحات.
+            self.search_hits = dict(st.search_hits)
+            total = sum(len(v) for v in self.search_hits.values())
+            self.goto_page(min(self.search_hits))
+            self.status.showMessage(
+                i18n.tr("search_results").format(total), 5000)
+            self.render_all()
+            return
         self.search_hits = {}
-        if 0 <= self._active_tab < len(self._tab_states):
-            self._tab_states[self._active_tab].search_text = text
-            self._tab_states[self._active_tab].search_hits = {}
+        if st is not None:
+            st.search_text = text
+            st.search_hits = {}
         if not text:
             self.render_all()
             return
         if self._searching:
             return
         self._searching = True
+        self._search_cancel = False
+        count = self.page_count()
         total = 0
-        QApplication.setOverrideCursor(Qt.WaitCursor)
+        progress = None
+        if count >= 300:
+            # المستندات الكبيرة فقط: نافذة تقدم قابلة للإلغاء دون تكلفة
+            # إنشاء النافذة في البحث السريع.
+            progress = QProgressDialog(
+                i18n.tr("searching"), i18n.tr("cancel"), 0, count, self)
+            progress.setWindowTitle(i18n.tr("app_title"))
+            progress.setWindowModality(Qt.WindowModal)
+            progress.setMinimumDuration(400)
+            progress.setAutoClose(False)
+            progress.setAutoReset(False)
+            progress.canceled.connect(self._request_search_cancel)
         self.status.showMessage(i18n.tr("searching"))
-        self.find_edit.setEnabled(False)
+        QApplication.setOverrideCursor(Qt.WaitCursor)
         last_pump = time.monotonic()
         try:
-            for i in range(self.page_count()):
-                if self.doc is None:
+            for i in range(count):
+                if self._search_cancel or self.doc is None:
                     break
                 try:
                     with pdf_ops.FITZ_LOCK:
@@ -2447,7 +2546,9 @@ class MainWindow(QMainWindow):
                 if hits:
                     self.search_hits[i] = hits
                     total += len(hits)
-                # processEvents مكلف؛ ننفّذه كل ~100ms بدل كل 20 صفحة
+                if progress is not None:
+                    progress.setValue(i + 1)
+                # processEvents مكلف؛ ننفّذه كل ~100ms بدل كل صفحة
                 # فيبقى البحث أسرع والواجهة مستجيبة.
                 now = time.monotonic()
                 if now - last_pump >= 0.1:
@@ -2456,9 +2557,14 @@ class MainWindow(QMainWindow):
         finally:
             self._searching = False
             QApplication.restoreOverrideCursor()
+            if progress is not None:
+                progress.close()
+                progress.deleteLater()
             self.find_edit.setEnabled(True)
 
-        if self.search_hits:
+        if self._search_cancel:
+            self.status.showMessage(i18n.tr("search_cancelled"), 4000)
+        elif self.search_hits:
             self.goto_page(min(self.search_hits))
             self.status.showMessage(
                 i18n.tr("search_results").format(total), 5000)
@@ -2638,6 +2744,7 @@ class MainWindow(QMainWindow):
     def fill_forms(self):
         if not self._need_doc():
             return
+        from .dialogs import FormsDialog
         dlg = FormsDialog(self.doc, self)
         if dialog_exec(dlg) == QDialog.Accepted:
             try:
@@ -2677,6 +2784,7 @@ class MainWindow(QMainWindow):
     def split_file(self):
         if not self._need_file():
             return
+        from .dialogs import SplitDialog
         dlg = SplitDialog(self.page_count(), self)
         if dialog_exec(dlg) != QDialog.Accepted:
             return
@@ -2962,11 +3070,13 @@ class MainWindow(QMainWindow):
         self.status.showMessage(i18n.tr("language_changed"), 3000)
 
     def show_guide(self):
+        from .dialogs import GuideDialog
         dlg = GuideDialog(self)
         dialog_exec(dlg)
 
     def show_library(self):
         """فتح مكتبة PDF؛ يُفتح الملف المختار في القارئ بعد إغلاق المكتبة"""
+        from .library import LibraryDialog
         dlg = LibraryDialog(self.library, self)
         dialog_exec(dlg)
         path = dlg.pending_open
@@ -3062,6 +3172,7 @@ class MainWindow(QMainWindow):
                     return
         self.settings.setValue("geometry", self.saveGeometry())
         self.settings.setValue("sidebar_visible", self._sidebar_user_visible)
+        self._search_cancel = True
         if self._task_proc is not None:
             # إلغاء تعاوني ثم انتظار محدود، وليس انتظاراً بلا نهاية.
             if self._task_cancel is not None:
@@ -3072,12 +3183,24 @@ class MainWindow(QMainWindow):
                 self._task_proc.terminate()
                 self._task_proc.join(1)
             self._task_proc = None
+        if self._task_timer is not None:
+            self._task_timer.stop()
+        if self._task_dialog is not None:
+            self._task_dialog.close()
+        if self._task_conn is not None:
+            try:
+                self._task_conn.close()
+            except Exception:
+                pass
+        self._task_conn = None
         for st in self._tab_states:
-            if st.doc is not None:
-                try:
-                    st.doc.close()
-                except Exception:
-                    pass
-                st.doc = None
+            self._release_tab_resources(st)
+        self._tab_states = []
+        self._clear_pages()
+        self._thumb_cache.clear()
+        self._thumb_loaded.clear()
+        if hasattr(self, "thumb_list"):
+            self.thumb_list.clear()
+        self.search_hits = {}
         self.doc = None
         ev.accept()

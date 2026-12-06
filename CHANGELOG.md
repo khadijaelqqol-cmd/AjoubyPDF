@@ -1,5 +1,23 @@
 # سجل التغييرات / Changelog
 
+## 1.6.0 — 2026-12-06
+
+### العربية
+
+- **سرعة التشغيل:** تحميل PyMuPDF وفهرس المكتبة والأدلة عند أول استخدام فقط.
+- **الذاكرة والتبويبات:** إعادة استخدام عناصر الصفحات، تحرير الصور المصغرة البعيدة وموارد المستند فور إغلاق التبويب.
+- **البحث:** إعادة استخدام النتائج الصالحة، إلغاء البحث الطويل، وإبطال الكاش تلقائياً بعد أي تعديل.
+- **الاستقرار:** تنظيف عمليات multiprocessing وأنابيبها عند الإغلاق، وسجل أخطاء دوّار بحد 512 KB ونسختين احتياطيتين دون كلمات مرور أو محتوى PDF.
+- **الاختبارات:** 14 اختباراً + فحص الذاكرة والبحث والتبويبات والعمليات، مع الحفاظ على وظائف 1.5.1.
+
+### English
+
+- **Startup:** PyMuPDF, the library index and guides load on first use only.
+- **Memory and tabs:** page widgets are reused; off-screen thumbnails and document resources are released as soon as a tab closes.
+- **Search:** valid results are reused, long searches can be cancelled, and caches are invalidated automatically after edits.
+- **Stability:** multiprocessing workers and pipes are cleaned up on close; a rotating 512 KB error log keeps two backups without passwords or PDF contents.
+- **Tests:** all 14 project tests plus memory, search, tabs and worker-process validation, preserving every 1.5.1 feature.
+
 ## 1.5.1 — 2026-12-05
 
 ### العربية
