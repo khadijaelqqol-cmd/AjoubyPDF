@@ -2,6 +2,8 @@
 
 This guide walks through installing **Ajouby PDF 1.7.1** on Windows, including the language choices at the start of setup.
 
+> **1.7.1 note:** this release is **source-only** and does not include a Windows installer. The steps below apply once installer builds are available; to run 1.7.1 now, follow the source steps in the [README](../README.en.md).
+
 ---
 
 ## Before you start

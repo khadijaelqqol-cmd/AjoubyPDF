@@ -8,23 +8,41 @@
 
 ---
 
-## ⬇️ تحميل البرنامج
+## 🚀 جرّب AjoubyPDF 1.7.1
 
-> نزّل نسخة نظامك مباشرة من **أحدث إصدار**. جميع الإصدارات متاحة في صفحة **الإصدارات (Releases)**.
+ندعو مستخدمي Windows لتنزيل AjoubyPDF 1.7.1 وتجربته.
 
-| نظام التشغيل | ملف التثبيت | الحجم | التحميل |
-|---|---|---|---|
-| **Windows 10 / 11** — 64-bit | `AjoubyPDF_Setup_win10.exe` | ≈ 102 MB | **[تحميل مباشر](../../releases/latest/download/AjoubyPDF_Setup_win10.exe)** |
-| **Windows 7 / 8** — 64-bit (ويندوز 7 يحتاج SP1) | `AjoubyPDF_Setup_win7.exe` | ≈ 46 MB | **[تحميل مباشر](../../releases/latest/download/AjoubyPDF_Setup_win7.exe)** |
+- **الإصدار:** [أرشيف مصدر AjoubyPDF 1.7.1](https://github.com/khadijaelqqol-cmd/AjoubyPDF/releases/tag/v1.7.1)
+- **الملاحظات والإبلاغ عن الأخطاء:** [GitHub Issues](https://github.com/khadijaelqqol-cmd/AjoubyPDF/issues)
 
-- **لا تعرف أي نسخة تختار؟** ويندوز 10 أو 11 ← نسخة `win10`. ويندوز 7 أو 8 ← نسخة `win7`.
-- **ويندوز 7** يحتاج Service Pack 1 وتحديث [KB2999226](https://support.microsoft.com/help/2999226) (Universal C Runtime).
-- **Windows XP غير مدعوم.**
-- المثبّتات الحالية **غير موقّعة رقمياً** (لا توجد شهادة توقيع)، لذلك قد يظهر تحذير **SmartScreen**: اضغط **More info** ثم **Run anyway**.
-- للتحقق من سلامة كل ملفات الإصدار: [SHA256SUMS.txt](release/SHA256SUMS.txt)، أو:
-  `python scripts\release_security.py verify`.
+> **إصدار مصدر فقط.** لا يحتوي 1.7.1 على مثبّت Windows (لا يوجد ملف `.exe`).
+> تنزّل المصدر ثم تشغّله بالأمر `python main.py`.
 
-خطوات التثبيت بالتفصيل: [دليل التثبيت](docs/INSTALL.md) · [Install guide (English)](docs/INSTALL.en.md)
+### المتطلبات
+
+- Windows 10 أو 11، إصدار 64-bit (النظام الوحيد الذي اختُبر عليه هذا الإصدار).
+- Python **3.10 أو أحدث** (تم الاختبار على 3.14). أثناء التثبيت فعّل خيار **Add Python to PATH**.
+- اتصال بالإنترنت عند تثبيت المتطلبات أول مرة؛ ويعمل البرنامج دون إنترنت بعدها.
+- OCR اختياري ويحتاج Tesseract أيضاً؛ وبقية المزايا تعمل دونه.
+
+### التشغيل خطوة بخطوة
+
+1. من [صفحة الإصدار](https://github.com/khadijaelqqol-cmd/AjoubyPDF/releases/tag/v1.7.1) نزّل
+   **`AjoubyPDF-1.7.1-source.zip`** وتحقّق منه عبر `SHA256SUMS.txt` في الصفحة نفسها.
+2. فُكّ ضغط الملف إلى مجلد عادي، مثل `C:\Users\<اسمك>\AjoubyPDF`.
+3. افتح **Command Prompt** داخل المجلد (اكتب `cmd` في شريط عنوان المجلد واضغط Enter)،
+   ثم ثبّت المتطلبات مرة واحدة:
+   ```bat
+   python -m pip install -r requirements.txt
+   ```
+4. شغّل البرنامج:
+   ```bat
+   python main.py
+   ```
+
+إذا لم يتعرّف النظام على الأمر `python`، ثبّت Python من [python.org](https://www.python.org/downloads/windows/) ثم أعد فتح Command Prompt.
+
+> **التوافق:** اختُبر هذا الإصدار على Windows فقط. لم يُختبر Wine أو Windows Sandbox أو أي طبقة توافق أخرى ولم يُتحقق منها.
 
 ---
 
@@ -86,26 +104,12 @@
 
 ---
 
-## التثبيت في 3 خطوات
+## لا يوجد مثبّت في 1.7.1
 
-1. نزّل ملف التثبيت المناسب من [صفحة الإصدارات](../../releases/latest).
-2. شغّله، ثم:
-   - اختر **لغة واجهة التثبيت** (العربية أو English) واضغط OK.
-   - اختر **لغة البرنامج** من القائمة واضغط «التالي».
-   - اتبع الخطوات حتى تنتهي.
-3. افتح **اجوبي PDF** من قائمة ابدأ أو من اختصار سطح المكتب.
-
-يمكنك تغيير لغة البرنامج في أي وقت من قائمة **«اللغة»** داخل التطبيق، أو من صفحة الإعدادات عند إعادة التثبيت.
-
-### تثبيت صامت (لمديري الأنظمة)
-
-```bat
-AjoubyPDF_Setup_win10.exe /SILENT /CURRENTUSER /APPLANG=ar
-```
-
-- `/APPLANG=` تقبل رموز اللغات: `ar, en, fr, es, de, it, pt, tr, ru, zh, ja, ko, hi, nl, pl, sv, el, fa, uk`.
-- بدون `/APPLANG=` يستخدم المثبّت لغة واجهة التثبيت، ثم لغة ويندوز، ثم الإنجليزية.
-- `/CURRENTUSER` للتثبيت دون صلاحيات مدير، أو احذفه لتثبيت لكل المستخدمين.
+هذا الإصدار **مصدر فقط**: ملفات التثبيت (`AjoubyPDF_Setup_win10.exe` و`AjoubyPDF_Setup_win7.exe`)
+**ليست** جزءاً من 1.7.1. أي مثبّتات مستقبلية ستُرفق بإصدار لاحق في
+[صفحة الإصدارات](https://github.com/khadijaelqqol-cmd/AjoubyPDF/releases).
+حتى ذلك الحين استخدم خطوات المصدر أعلاه.
 
 ---
 
@@ -118,14 +122,7 @@ AjoubyPDF_Setup_win10.exe /SILENT /CURRENTUSER /APPLANG=ar
 
 ---
 
-## التشغيل من المصدر
-
-```bash
-python -m pip install -r requirements.txt
-python main.py
-```
-
-يتطلب Python 3.10+ على ويندوز 10/11 (تم الاختبار على Python 3.14).
+## البناء من المصدر (للمطورين)
 
 ### بناء نسخة ويندوز 7/8
 
@@ -237,11 +234,25 @@ python tests/test_installer_languages.py # تطابق لغات المثبّت م
 
 ---
 
+## 🐞 الإبلاغ عن خطأ
+
+افتح تذكرة في <https://github.com/khadijaelqqol-cmd/AjoubyPDF/issues> وضمّن:
+
+- **نظام التشغيل** — مثل Windows 11 23H2، إصدار 64-bit.
+- **إصدار Python** — نفّذ `python --version`.
+- **خطوات إعادة إنتاج المشكلة** — ما فعلته، وما توقّعته، وما حدث فعلاً.
+- **سجل الخطأ** — أرفق `%LOCALAPPDATA%\AjoubyPDF\ajouby.log` (أو الأسطر ذات الصلة)
+  بعد إزالة البيانات الشخصية مثل مسارات الملفات والأسماء ومحتوى المستندات.
+
+الصور التوضيحية تساعد. أزل محتوى PDF وأي معلومات شخصية قبل النشر.
+
+---
+
 ## ملاحظات مهمة
 
-- **مضاد الفيروسات** قد يتعرف على ملفات PyInstaller خطأً — أضف مجلد البرنامج للاستثناءات إذا حصل ذلك. التطبيق الحالي غير موقّع رقمياً.
+- **مضاد الفيروسات**: التطبيق غير موقّع رقمياً، وقد تتعرف نسخ PyInstaller المستقبلية عليه خطأً. لا تضف مجلداً للاستثناءات إلا إذا كنت تثق بالبناء.
 - **OCR** يحتاج تثبيت [Tesseract](https://github.com/UB-Mannheim/tesseract/wiki) محلياً مع حزم `ara` و`fra` و`eng` (ملفات `traineddata`)، وإضافته إلى `PATH` أو ضبط مساره. يعمل دون إنترنت ولا يرسل المستندات لأي خدمة خارجية.
-- **التوقيع الرقمي** غير مفعّل في المثبّتات الحالية؛ سكربت `release_security.py` يجهّز التوقيع فقط عند وجود شهادة حقيقية، ولا يوصف أي ملف بأنه موقّع دونها.
+- **التوقيع الرقمي**: لا تُنشر أي ملفات موقّعة في 1.7.1؛ سكربت `release_security.py` يجهّز التوقيع فقط عند وجود شهادة حقيقية، ولا يوصف أي ملف بأنه موقّع دونها.
 - **الخط العربي**: يستخدم البرنامج خطوط ويندوز الافتراضية (Segoe UI أو Tahoma). تأكد من تثبيتها إذا ظهرت مربعات بدل الحروف.
 - ملفات PDF المحمية بكلمة مرور تُطلب مرة واحدة عند الفتح، وتُحفظ بنفس الحماية.
 - **الذاكرة**: عرض كسول للصفحات والصور المصغّرة، وحد للتكبير 12 مليون بكسل. قياس فعلي لملف من 500 صفحة: نحو 140 MB إجمالاً، منها ~110 MB لمحرك Qt نفسه.
@@ -250,13 +261,14 @@ python tests/test_installer_languages.py # تطابق لغات المثبّت م
 
 ## روابط
 
-- [دليل التثبيت (عربي)](docs/INSTALL.md)
+- [دليل التثبيت (لنسخ المثبّت المستقبلية)](docs/INSTALL.md)
 - [Install guide (English)](docs/INSTALL.en.md)
 - [دليل الاستخدام (عربي)](docs/دليل_الاستخدام.md)
 - [User guide (English)](docs/USER_GUIDE.md)
 - [سجل التغييرات](CHANGELOG.md)
-- [أحدث إصدار](../../releases/latest)
-- [كل الإصدارات](../../releases)
+- [أحدث إصدار](https://github.com/khadijaelqqol-cmd/AjoubyPDF/releases/latest)
+- [كل الإصدارات](https://github.com/khadijaelqqol-cmd/AjoubyPDF/releases)
+- [الإبلاغ عن الأخطاء](https://github.com/khadijaelqqol-cmd/AjoubyPDF/issues)
 
 ---
 

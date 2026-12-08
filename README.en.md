@@ -8,23 +8,43 @@ A lightweight Windows desktop PDF reader and editor in the spirit of Adobe Acrob
 
 ---
 
-## ⬇️ Download
+## 🚀 Try AjoubyPDF 1.7.1
 
-> Download the build for your Windows version directly from the **latest release**. All releases are on the **Releases** page.
+We invite Windows users to download and try AjoubyPDF 1.7.1.
 
-| Windows version | Installer | Size | Download |
-|---|---|---|---|
-| **Windows 10 / 11** — 64-bit | `AjoubyPDF_Setup_win10.exe` | ≈ 102 MB | **[Direct download](../../releases/latest/download/AjoubyPDF_Setup_win10.exe)** |
-| **Windows 7 / 8** — 64-bit (Win7 needs SP1) | `AjoubyPDF_Setup_win7.exe` | ≈ 46 MB | **[Direct download](../../releases/latest/download/AjoubyPDF_Setup_win7.exe)** |
+- **Release:** [AjoubyPDF 1.7.1 source](https://github.com/khadijaelqqol-cmd/AjoubyPDF/releases/tag/v1.7.1)
+- **Feedback and bugs:** [GitHub Issues](https://github.com/khadijaelqqol-cmd/AjoubyPDF/issues)
 
-- **Not sure which one?** Windows 10/11 → `win10`. Windows 7/8 → `win7`.
-- **Windows 7** requires Service Pack 1 and [KB2999226](https://support.microsoft.com/help/2999226) (Universal C Runtime).
-- **Windows XP is not supported.**
-- The current installers are **not code-signed** (no signing certificate), so **SmartScreen** may warn you: click **More info** → **Run anyway**.
-- Verify every release file with [SHA256SUMS.txt](release/SHA256SUMS.txt), or run
-  `python scripts\release_security.py verify`.
+> **Source-only release.** 1.7.1 does **not** include a Windows installer (no `.exe`).
+> You download the source and start it with `python main.py`.
 
-Step-by-step: [Install guide](docs/INSTALL.en.md) · [دليل التثبيت بالعربية](docs/INSTALL.md)
+### Requirements
+
+- Windows 10 or 11, 64-bit (the only platform this release was tested on).
+- Python **3.10 or newer** (tested on 3.14). During setup, tick **Add Python to PATH**.
+- An internet connection for the first dependency install; the app works offline afterwards.
+- OCR is optional and also needs Tesseract; every other feature works without it.
+
+### Run it step by step
+
+1. On the [release page](https://github.com/khadijaelqqol-cmd/AjoubyPDF/releases/tag/v1.7.1), download
+   **`AjoubyPDF-1.7.1-source.zip`** and verify it against `SHA256SUMS.txt` on the same page.
+2. Extract the ZIP to a normal folder, for example `C:\Users\<you>\AjoubyPDF`.
+3. Open **Command Prompt** in that folder (type `cmd` in the folder's address bar and press Enter),
+   then install the dependencies once:
+   ```bat
+   python -m pip install -r requirements.txt
+   ```
+4. Start the app:
+   ```bat
+   python main.py
+   ```
+
+If `python` is not recognised, install Python from [python.org](https://www.python.org/downloads/windows/)
+and reopen Command Prompt.
+
+> **Compatibility:** only Windows was tested. Wine, Windows Sandbox and other compatibility
+> layers have **not** been tested or verified.
 
 ---
 
@@ -84,37 +104,16 @@ The whole UI switches to right-to-left for Arabic and Persian, and the choice is
 
 ---
 
-## Install in 3 steps
+## No installer in 1.7.1
 
-1. Download the right installer from the [Releases page](../../releases/latest).
-2. Run it, then:
-   - choose the **setup UI language** (English or العربية) and click OK;
-   - choose the **application language** from the list and click Next;
-   - finish the wizard.
-3. Launch **Ajouby PDF** from the Start menu or the desktop shortcut.
-
-You can change the app language at any time from the **Language** menu, or by reinstalling with another language.
-
-### Silent install
-
-```bat
-AjoubyPDF_Setup_win10.exe /SILENT /CURRENTUSER /APPLANG=en
-```
-
-- `/APPLANG=` accepts `ar, en, fr, es, de, it, pt, tr, ru, zh, ja, ko, hi, nl, pl, sv, el, fa, uk`.
-- Without `/APPLANG=` the installer uses the setup UI language, then Windows, then English.
-- `/CURRENTUSER` installs without admin rights; omit it for a per-machine install.
+This release is **source-only**: the Windows installers (`AjoubyPDF_Setup_win10.exe` and
+`AjoubyPDF_Setup_win7.exe`) are **not** part of 1.7.1. Any future installers will be attached
+to a later release on the [Releases page](https://github.com/khadijaelqqol-cmd/AjoubyPDF/releases).
+Until then, use the source steps above.
 
 ---
 
-## Run from source
-
-```bash
-python -m pip install -r requirements.txt
-python main.py
-```
-
-Requires Python 3.10+ on Windows 10/11 (tested on Python 3.14).
+## Build from source (developers)
 
 ### Windows 7/8 build
 
@@ -210,11 +209,25 @@ python tests/test_installer_languages.py
 
 ---
 
+## 🐞 Report a bug
+
+Open an issue at <https://github.com/khadijaelqqol-cmd/AjoubyPDF/issues> and include:
+
+- **Windows version** — for example Windows 11 23H2, 64-bit.
+- **Python version** — run `python --version`.
+- **Steps to reproduce** — what you did, what you expected, and what actually happened.
+- **Error log** — attach `%LOCALAPPDATA%\AjoubyPDF\ajouby.log` (or the relevant lines)
+  after removing personal data such as file paths, names and document content.
+
+Screenshots help. Remove PDF content and any personal information before posting.
+
+---
+
 ## Notes
 
-- **Antivirus** software may flag PyInstaller executables — add the install folder to your exclusions if that happens. The current app is not code-signed.
+- **Antivirus**: the app is not code-signed, and future PyInstaller builds may be flagged. Only add a folder to your exclusions if you trust the build.
 - **OCR** requires [Tesseract](https://github.com/UB-Mannheim/tesseract/wiki) plus the `ara`, `fra` and `eng` traineddata packs, installed locally and available on `PATH` (or configured explicitly). It runs offline and never uploads documents.
-- **Code signing** is not enabled in the current installers. `release_security.py` only signs when a real certificate is supplied and never labels an unsigned file as signed.
+- **Code signing**: no signed binaries are published for 1.7.1. `release_security.py` only signs when a real certificate is supplied and never labels an unsigned file as signed.
 - Password-protected PDFs ask for the password once and are saved with the same protection.
 - **Memory**: lazy page and thumbnail rendering, with a 12-megapixel zoom cap. A 500-page document measured around 140 MB total, about 110 MB of which is the Qt engine itself.
 
@@ -222,13 +235,14 @@ python tests/test_installer_languages.py
 
 ## Links
 
-- [Install guide (English)](docs/INSTALL.en.md)
+- [Install guide (for future installer builds)](docs/INSTALL.en.md)
 - [دليل التثبيت (عربي)](docs/INSTALL.md)
 - [User guide (English)](docs/USER_GUIDE.md)
 - [دليل الاستخدام (عربي)](docs/دليل_الاستخدام.md)
 - [Changelog](CHANGELOG.md)
-- [Latest release](../../releases/latest)
-- [All releases](../../releases)
+- [Latest release](https://github.com/khadijaelqqol-cmd/AjoubyPDF/releases/latest)
+- [All releases](https://github.com/khadijaelqqol-cmd/AjoubyPDF/releases)
+- [Issues](https://github.com/khadijaelqqol-cmd/AjoubyPDF/issues)
 
 ---
 
