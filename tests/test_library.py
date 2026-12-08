@@ -178,8 +178,10 @@ print("MAIN WINDOW OK: library action wired")
 # ---------- الاحتياطي الإنجليزي ----------
 assert UI_TRANSLATIONS["ar"]["library"] == "مكتبة PDF"
 i18n.set_language("de")
-assert i18n.tr("library") == UI_TRANSLATIONS["en"]["library"]
+assert i18n.tr("library") == i18n.TRANSLATIONS["de"]["library"]
+assert i18n.tr("library") != UI_TRANSLATIONS["en"]["library"]
+assert i18n.tr("__missing_key__") == "__missing_key__"
 i18n.set_language("ar")
-print("TRANSLATION FALLBACK OK")
+print("TRANSLATION FALLBACK OK: PDF Library localized in all 19 languages")
 
 print("ALL LIBRARY TESTS PASSED")

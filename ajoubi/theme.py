@@ -8,6 +8,29 @@ from .qt_compat import (
     QPainterPath, QRectF, QSize,
 )
 
+# Ordered fallback chain so Arabic, CJK and Latin glyphs always resolve.
+APP_FONT_FAMILIES = [
+    "Segoe UI", "Tahoma", "Arial",
+    "Microsoft YaHei", "Microsoft JhengHei", "Yu Gothic UI", "Meiryo",
+    "Malgun Gothic", "Noto Sans", "Noto Sans Arabic", "Noto Sans CJK SC",
+]
+
+
+def apply_app_font(app):
+    """Install a Qt font with Arabic + CJK fallbacks (no bundled fonts)."""
+    font = QFont()
+    if hasattr(font, "setFamilies"):
+        font.setFamilies(APP_FONT_FAMILIES)
+    font.setFamily(APP_FONT_FAMILIES[0])
+    font.setPointSize(10)
+    try:
+        font.setStyleStrategy(QFont.PreferAntialias)
+    except Exception:
+        pass
+    app.setFont(font)
+    return font
+
+
 # ---------------- لوحة الألوان ----------------
 COLORS = {
     "bg":         "#eef2f7",   # خلفية النافذة
@@ -477,7 +500,8 @@ def build_qss(dark=False):
     c = DARK_COLORS if dark else COLORS
     return f"""
 * {{
-    font-family: "Segoe UI", "Tahoma", "Arial";
+    font-family: "Segoe UI", "Tahoma", "Arial", "Microsoft YaHei",
+                 "Yu Gothic UI", "Meiryo", "Malgun Gothic";
     font-size: 10pt;
     color: {c['text']};
 }}

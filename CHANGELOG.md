@@ -1,5 +1,39 @@
 # سجل التغييرات / Changelog
 
+## 1.7.1 — 2026-12-08
+
+### العربية
+
+- **الخطوط وRTL/CJK**: سلسلة fallback آمنة (Segoe UI/Tahoma/Arial وخطوط CJK) تُطبَّق عند الإقلاع، مع إصلاح اقتطاع النصوص الفرنسية في قوائم المكتبة.
+- **PDF Library باللغات الـ19**: تحقق وظيفي للعنوان والبحث والفرز والفئات والرسائل واتجاه RTL.
+- **مدير OCR**: تقدّم رقمي وإلغاء فعلي (بلا ملفات `.part` أو ناقصة)، وحزم تُستخدم فعلياً بعد التنزيل عبر دليل tessdata مدمج، وتستمر بعد التحديث.
+- **الأداء**: إعادة استهلاك ذاكرة الإقلاع إلى مستوى 1.6.0 عبر تحميل PyMuPDF كسولاً.
+- **إزالة أداة إلغاء التثبيت المخصصة**: الاعتماد على إلغاء التثبيت القياسي في Windows (Settings → Apps)، دون مساس بملفات المستخدم أو حزم OCR.
+
+### English
+
+- **Fonts and RTL/CJK**: safe fallback chain (Segoe UI/Tahoma/Arial plus CJK fonts) applied at startup, and fixed French label truncation in the PDF Library.
+- **PDF Library in all 19 languages**: functional checks for title, search, sorting, categories, messages and RTL.
+- **OCR manager**: numeric progress and real cancellation (no `.part` or partial files), downloaded packs actually used through a merged tessdata directory, and persistence across updates.
+- **Performance**: startup memory restored to the 1.6.0 level via lazy PyMuPDF loading.
+- **Custom uninstaller removed**: the standard Windows uninstaller (Settings → Apps) is used instead, with no user files or OCR packs touched.
+
+## 1.7.0 — 2026-12-07
+
+### العربية
+
+- **محرر PDF (أساس)**: كشف النصوص والصور والخطوط والأشكال والتعليقات، تحديد فردي أو متعدد بإطار مرن، تحويل إحداثيات دقيق عبر التكبير والتدوير وCropBox، ونقل التعليقات مع تكامل الإلغاء/الإعادة. النص والصور الأصلية تُحدَّد فقط دون ادّعاء تحرير نص PDF الأصلي.
+- **تعريب كامل لـ 19 لغة**: إكمال جميع مفاتيح PDF Library والواجهة، مع RTL وتبديل فوري وتسجيل أي مفتاح يعود إلى الإنجليزية.
+- **مدير لغات OCR**: اكتشاف Tesseract والحزم المثبّتة/القابلة للتثبيت، تنزيل اختياري عبر HTTPS مع تحقق SHA-256 وتثبيت ذرّي آمن، دعم عدة لغات لكل مستند واتجاه RTL، وعمل OCR دون إنترنت بعد التثبيت.
+- **الاختبارات**: اختبارات جديدة للمحرر وواجهته وتعريب المكتبة ولغات OCR، مع نجاح جميع اختبارات 1.6.0.
+
+### English
+
+- **PDF editor foundation**: detects text, images, fonts, shapes and annotations; click and rubber-band multi-select; accurate coordinates across zoom, rotation and CropBox; annotation moving integrated with undo/redo. Original text and images are only selectable, with no claim of re-editing original PDF text.
+- **Complete 19-language localization**: every PDF Library and UI key translated, with RTL, instant switching and logging of any English fallback.
+- **OCR language manager**: discovers Tesseract and installed/installable packs, optional HTTPS downloads with SHA-256 verification and atomic safe installs, multiple languages per document and RTL, and fully offline OCR once packs are installed.
+- **Tests**: new editor, editor-UI, library-localization and OCR-language tests, with all 1.6.0 tests still passing.
+
 ## 1.6.0 — 2026-12-06
 
 ### العربية

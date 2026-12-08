@@ -1,4 +1,4 @@
-; ============================================================
+﻿; ============================================================
 ;  اجوبي PDF - مثبّت ويندوز 10/11
 ;  Ajouby PDF - installer for Windows 10/11
 ;
@@ -11,8 +11,8 @@
 [Setup]
 AppId={{DE803BB5-074B-445C-9631-7C10310ECAC1}
 AppName=Ajouby PDF
-AppVersion=1.6.0
-AppVerName=Ajouby PDF 1.6.0
+AppVersion=1.7.1
+AppVerName=Ajouby PDF 1.7.1
 AppPublisher=Ajouby
 DefaultDirName={autopf}\AjoubyPDF
 DefaultGroupName=Ajouby PDF
@@ -34,11 +34,11 @@ ChangesAssociations=yes
 CloseApplications=yes
 MinVersion=10.0
 PrivilegesRequiredOverridesAllowed=commandline
-VersionInfoVersion=1.6.0.0
+VersionInfoVersion=1.7.1.0
 VersionInfoCompany=Ajouby
 VersionInfoDescription=Ajouby PDF Setup
 VersionInfoProductName=Ajouby PDF
-VersionInfoProductVersion=1.6.0
+VersionInfoProductVersion=1.7.1
 ; Optional code signing: define a sign tool in the Inno Setup IDE and compile
 ; with /DSIGNTOOL=<name>. Without a real certificate the output stays UNSIGNED.
 #ifdef SIGNTOOL

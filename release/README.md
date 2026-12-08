@@ -2,20 +2,21 @@
 
 هذا المجلد جاهز لرفع البرنامج إلى GitHub. يحتوي على:
 
-- `installers/` — نسخ ملفات التثبيت (محلية، غير مرفوعة إلى Git).
-- `AjoubyPDF-1.6.0-source.zip` — أرشيف المصدر النظيف للإصدار 1.6.0.
+- `installers/` — نسخ ملفات التثبيت عند بنائها (غير موجودة في إصدار المصدر 1.7.1، وغير مرفوعة إلى Git).
+- `AjoubyPDF-1.7.1-source.zip` — أرشيف المصدر النظيف للإصدار 1.7.1.
 - `SHA256SUMS.txt` — بصمات SHA-256 لكل ملف إصدار، بمسارات نسبية إلى هذا المجلد.
 - سكربت `scripts/release_security.py` للتحقق من البصمات وتجهيز التوقيع الاختياري.
 
 > **حالة التوقيع:** الملفات الحالية غير موقّعة رقمياً. لا توصف أي ملفات بأنها
 > موقّعة إلا بعد توقيعها فعلياً بشهادة صالحة.
 
-> ✅ **حالة الملفات الحالية:** تم إعادة بناء مثبّتي 1.6.0 من الكود الحالي،
-> و`ProductVersion = 1.6.0` في المثبّتات والتطبيقات المضمّنة. الملفات
-> **غير موقّعة رقمياً** لأن شهادة توقيع غير متوفرة. لا توصف بأنها موقّعة.
+> ✅ **حالة الملفات الحالية:** هذا الإصدار 1.7.1 يُنشر **كمصدر فقط**؛ لم تُبنَ
+> مثبّتات Windows لأن Inno Setup (ISCC) غير متوفر في بيئة البناء. الملفات
+> **غير موقّعة رقمياً** لأن شهادة توقيع غير متوفرة، ولا توصف بأنها موقّعة.
 >
-> يرفض `package_release.py` تجهيز أي مثبّت لا يطابق `ProductVersion` فيه
-> إصدار البرنامج، حتى لا تُنشر نسخة قديمة باسم 1.6.0.
+> عند توفر ISCC لاحقاً: أعد بناء المثبّتات بحيث يكون `ProductVersion = 1.7.1`
+> ثم أرفقها إلى الإصدار نفسه. يرفض `package_release.py` أي مثبّت لا يطابق
+> إصدار البرنامج، حتى لا تُنشر نسخة قديمة باسم 1.7.1.
 
 ---
 
@@ -37,7 +38,7 @@
 ```bat
 git init
 git add .
-git commit -m "Ajouby PDF 1.6.0"
+git commit -m "Ajouby PDF 1.7.1"
 git branch -M main
 git remote add origin https://github.com/khadijaelqqol-cmd/AjoubyPDF.git
 git push -u origin main
@@ -56,9 +57,9 @@ git push -u origin main
 python scripts\make_source_zip.py
 ```
 
-1. فك ضغط `dist\AjoubyPDF-1.6.0-source.zip`.
+1. فك ضغط `dist\AjoubyPDF-1.7.1-source.zip`.
 2. افتح المستودع ← **Add file** ← **Upload files**.
-3. اسحب محتويات مجلد `AjoubyPDF-1.6.0` (وليس المجلد نفسه إن أردت أن تكون الملفات في الجذر).
+3. اسحب محتويات مجلد `AjoubyPDF-1.7.1` (وليس المجلد نفسه إن أردت أن تكون الملفات في الجذر).
 4. اكتب رسالة الحفظ واضغط **Commit changes**.
 
 الأرشيف لا يحتوي على `build/` أو `dist/` أو `Python38/` أو ملفات EXE، وحجمه أقل من 1 MB.
@@ -68,15 +69,15 @@ python scripts\make_source_zip.py
 1. افتح المستودع على GitHub.
 2. اضغط **Releases** في الشريط الجانبي، ثم **Draft a new release**.
 3. املأ:
-   - **Tag**: `v1.6.0`
-   - **Release title**: `Ajouby PDF 1.6.0`
+   - **Tag**: `v1.7.1`
+   - **Release title**: `Ajouby PDF 1.7.1`
    - **Description**: انسخ محتوى `SHA256SUMS.txt` وأضف سطراً تعريفياً:
      ```
-     تحميل اجوبي PDF 1.6.0 — Windows 10/11 و Windows 7/8 (64-bit)
+     تحميل اجوبي PDF 1.7.1 (المصدر) — Windows 10/11 و Windows 7/8 (64-bit)
      ```
-4. اسحب الملفين من `release/installers/` إلى خانة **Attach binaries**:
-   - `AjoubyPDF_Setup_win10.exe`
-   - `AjoubyPDF_Setup_win7.exe`
+4. أرفق الأرشيف من `release/` إلى خانة **Attach binaries**:
+   - `AjoubyPDF-1.7.1-source.zip`
+   - لا توجد مثبّتات EXE في هذا الإصدار لأن ISCC غير متوفر.
 5. اضغط **Publish release**.
 
 بعد النشر ستعمل روابط README تلقائياً عبر:
@@ -85,10 +86,9 @@ python scripts\make_source_zip.py
 ### باستخدام GitHub CLI (اختياري)
 
 ```bat
-gh release create v1.6.0 ^
-  release\installers\AjoubyPDF_Setup_win10.exe ^
-  release\installers\AjoubyPDF_Setup_win7.exe ^
-  --title "Ajouby PDF 1.6.0" ^
+gh release create v1.7.1 ^
+  release\AjoubyPDF-1.7.1-source.zip ^
+  --title "Ajouby PDF 1.7.1" ^
   --notes-file release\SHA256SUMS.txt
 ```
 
@@ -107,7 +107,7 @@ python scripts\package_release.py
 python scripts\release_security.py verify
 ```
 
-ثم أنشئ إصداراً جديداً (مثل `v1.6.0`) وأرفق الملفين الجديدين. لا تُعد استخدام وسم إصدار قديم؛ أنشئ وسماً جديداً حتى يبقى السجل واضحاً.
+ثم أنشئ إصداراً جديداً (مثل `v1.7.1`) وأرفق الملفين الجديدين. لا تُعد استخدام وسم إصدار قديم؛ أنشئ وسماً جديداً حتى يبقى السجل واضحاً.
 
 ---
 

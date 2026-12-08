@@ -78,8 +78,9 @@ for code in ("ar", "en"):
     assert not missing, (code, missing)
 # بقية اللغات تستخدم الاحتياطي الإنجليزي لنصوص المكتبة
 i18n.set_language("de")
-assert i18n.tr("library") == UI_TRANSLATIONS["en"]["library"]
-print("TRANSLATIONS OK: 19 languages x %d keys (+%d library keys ar/en)"
+assert i18n.tr("library") == i18n.TRANSLATIONS["de"]["library"]
+assert i18n.tr("library") != UI_TRANSLATIONS["en"]["library"]
+print("TRANSLATIONS OK: 19 languages x %d keys (+%d library keys all 19)"
       % (len(ui_keys), len(library_keys)))
 
 # مفتاح التوقيع الصحيح (كان يظهر كنص خام tool_sign)

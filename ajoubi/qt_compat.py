@@ -22,6 +22,7 @@ try:
         QRadioButton, QTableWidget, QTableWidgetItem, QHeaderView, QButtonGroup,
         QPushButton, QTextBrowser, QFrame, QMenu, QComboBox, QListView,
         QAbstractItemView, QTabBar, QCheckBox, QProgressDialog,
+        QTreeWidget, QTreeWidgetItem,
     )
 
     def app_exec(app):
@@ -51,6 +52,7 @@ except ImportError:
         QRadioButton, QTableWidget, QTableWidgetItem, QHeaderView, QButtonGroup,
         QPushButton, QTextBrowser, QFrame, QMenu, QComboBox, QListView,
         QAbstractItemView, QTabBar, QCheckBox, QProgressDialog,
+        QTreeWidget, QTreeWidgetItem,
         QAction, QActionGroup,  # في Qt5 هذه في QtWidgets
     )
 

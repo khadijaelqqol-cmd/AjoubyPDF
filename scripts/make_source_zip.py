@@ -29,7 +29,7 @@ OUTPUT_DIR = ROOT / "dist"
 SKIP_DIRS = {".git", "build", "dist", "Python38", "__pycache__",
              ".venv", "venv", "env"}
 SKIP_FILES = ("*.pyc", "*.pyo", "*.spec", "*.log", ".DS_Store",
-              "Thumbs.db", "Desktop.ini", "~$*")
+              "Thumbs.db", "Desktop.ini", "~$*", "ajouby_selftest.json")
 SKIP_PREFIXES = ("release/installers/",)
 # Generated release metadata must not be embedded in the source archive: its
 # hashes describe binaries that are not inside the archive.
@@ -48,7 +48,9 @@ def wanted(relative: str, name: str) -> bool:
     if relative in SKIP_RELATIVE:
         return False
     if relative.startswith(SKIP_PREFIXES):
-        return not name.lower().endswith((".exe", ".zip"))
+        # The installer folder is release-only: never embed it in the source
+        # archive (tests/test_release_security.py forbids any /installers/).
+        return False
     # Never embed release archives/binaries (including a previous source zip)
     # inside the new source archive.
     if relative.startswith("release/") and name.lower().endswith((".exe", ".zip")):

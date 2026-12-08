@@ -139,9 +139,12 @@ def _run_selftest(out_path):
         except Exception as exc:
             message = str(exc)
             result["ocr_error"] = message
-            result["missing_message_ok"] = (
-                "Missing Tesseract" in message
-                and all(code in message for code in ("ara", "fra")))
+            requested = ("ara", "fra", "eng")
+            missing_requested = [code for code in requested
+                                 if code not in (status.get("languages") or ())]
+            result["missing_message_ok"] = bool(
+                "Missing Tesseract" in message and missing_requested
+                and all(code in message for code in missing_requested))
         result["ok"] = bool(
             result.get("search") and result.get("compress")
             and (result.get("ocr_text_54321") or result.get("missing_message_ok")))
@@ -167,6 +170,11 @@ def main():
     enable_high_dpi()
     app = QApplication(sys.argv)
     app.setApplicationName(APP_NAME)
+    try:
+        from ajoubi import theme as _theme
+        _theme.apply_app_font(app)
+    except Exception:
+        pass
     app.setOrganizationName(ORG_NAME)
     # نمط Fusion يعطي مظهراً متطابقاً على ويندوز 7 و10 و11
     app.setStyle("Fusion")

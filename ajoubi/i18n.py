@@ -1,10 +1,15 @@
 # -*- coding: utf-8 -*-
 """نظام تعدد اللغات - 19 لغة مع دعم RTL للعربية والفارسية"""
 
+import logging
+
 from .translations_1 import PART1
 from .translations_2 import PART2
 from .translations_ui import UI_TRANSLATIONS
 from .translations_extra import EXTRA
+from .translations_19a import PART_A
+from .translations_19b import PART_B
+from .translations_19c import PART_C
 
 # ملاحظة: بدون إيموجي الأعلام لأن ويندوز لا يدعمها (تظهر حروفاً مثل SA/GB)
 LANGUAGES = {
@@ -39,9 +44,20 @@ def _merge(*layers):
     return out
 
 
-TRANSLATIONS = _merge(PART1, PART2, UI_TRANSLATIONS, EXTRA)
+TRANSLATIONS = _merge(PART1, PART2, UI_TRANSLATIONS, EXTRA,
+                      PART_A, PART_B, PART_C)
 
 _current = "ar"
+_logger = logging.getLogger("ajoubi.i18n")
+_missing_logged = set()
+
+
+def missing_translations():
+    """Return {lang: [keys]} against the English key set."""
+    base = set(TRANSLATIONS.get("en", {}))
+    return {code: sorted(base - set(TRANSLATIONS.get(code, {})))
+            for code in LANGUAGES
+            if base - set(TRANSLATIONS.get(code, {}))}
 
 
 def set_language(code):
@@ -66,6 +82,12 @@ def tr(key, *args):
     """ترجمة مفتاح مع fallback إلى الإنجليزية ثم المفتاح نفسه"""
     s = TRANSLATIONS.get(_current, {}).get(key)
     if s is None:
+        # Never silently fall back: register every untranslated key once.
+        marker = (_current, key)
+        if marker not in _missing_logged:
+            _missing_logged.add(marker)
+            _logger.warning("missing translation %s:%s (using English)",
+                            _current, key)
         s = TRANSLATIONS.get("en", {}).get(key, key)
     if args:
         try:

@@ -4,7 +4,7 @@
 
 A lightweight Windows desktop PDF reader and editor in the spirit of Adobe Acrobat, with a simple, child-friendly interface, full RTL support, and **19 languages**.
 
-`Version 1.6.0` · `Windows 7 / 8 / 10 / 11 (64-bit)` · `19 languages` · `Arabic RTL`
+`Version 1.7.1` · `Windows 7 / 8 / 10 / 11 (64-bit)` · `19 languages` · `Arabic RTL`
 
 ---
 
@@ -45,13 +45,12 @@ Step-by-step: [Install guide](docs/INSTALL.en.md) · [دليل التثبيت ب
 
 ---
 
-## What's new in 1.6.0
+## What's new in 1.7.1
 
-- **Faster startup**: PyMuPDF, the PDF library and guides load on first use instead of at launch, cutting startup time and initial memory use.
-- **Lighter memory and tabs**: page widgets are reused, off-screen thumbnails are released, and document resources are freed as soon as a tab closes while each tab keeps its own state.
-- **Smarter search**: valid results are reused, long searches can be cancelled, and cached results are invalidated automatically after any document edit.
-- **Stability and diagnostics**: multiprocessing workers and pipes are cleaned up on close, with a rotating error log that never contains passwords or PDF contents.
-- **Full compatibility**: all 1.5.1 features, languages, RTL, PySide2/PySide6 and Windows 7/10/11 remain supported.
+- **1.7.1 polish**: reliable Arabic/RTL and CJK fonts via a safe fallback chain, full 19-language PDF Library checks, an OCR manager with real progress/cancellation and packs that survive updates, and startup memory restored to the 1.6.0 level. The standalone custom uninstaller was removed in favour of the standard Windows uninstaller.
+- **Element selection and moving**: a new select tool detects text, images, fonts, shapes and annotations, supports click and rubber-band multi-select, maps coordinates correctly across zoom, rotation and CropBox, and integrates with undo/redo. Only annotations can actually be moved; original text and images are selectable without pretending to re-edit original PDF text.
+- **Complete 19-language localization**: every PDF Library and UI key is translated in all 19 languages, with RTL support, instant switching, and logging of any key that falls back to English.
+- **OCR language manager**: discovers Tesseract and installed or installable packs, offers optional HTTPS downloads with SHA-256 verification and atomic safe installs, supports multiple languages per document and RTL, and keeps OCR fully offline once packs are installed.
 
 Full history: [CHANGELOG.md](CHANGELOG.md)
 
@@ -157,7 +156,7 @@ python scripts\release_security.py verify
 
 `package_release.py` refuses installers whose Windows `ProductVersion` does
 not match the application version, so an old build cannot be published as
-1.6.0.
+1.7.1.
 
 Optional signing requires a real certificate; without one the files stay
 unsigned:
@@ -169,7 +168,7 @@ python scripts\release_security.py status
 python scripts\release_security.py sign release\installers\*.exe
 ```
 
-Output: `dist\AjoubyPDF-1.6.0-source.zip` - see [release/README.md](release/README.md).
+Output: `dist\AjoubyPDF-1.7.1-source.zip` - see [release/README.md](release/README.md).
 
 ---
 
@@ -233,4 +232,4 @@ python tests/test_installer_languages.py
 
 ---
 
-Made with ❤️ — **Ajouby PDF** 1.6.0
+Made with ❤️ — **Ajouby PDF** 1.7.1

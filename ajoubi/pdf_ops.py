@@ -480,6 +480,11 @@ def ocr_status():
     error = ""
     if cmd:
         try:
+            from .ocr_langs import prepare_tessdata_env
+            prepare_tessdata_env()
+        except Exception:
+            pass
+        try:
             installed = ocr_installed_languages()
         except Exception as exc:  # Tesseract موجود لكنه لا يعمل
             error = str(exc)

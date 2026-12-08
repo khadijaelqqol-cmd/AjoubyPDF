@@ -27,7 +27,7 @@ from .qt_compat import (
     app_png_path,
 )
 
-from . import i18n, pdf_ops, proc_tasks
+from . import editing, i18n, pdf_ops, proc_tasks
 from . import __version__, APP_NAME, ORG_NAME
 from .theme import (
     icon as theme_icon, card_icon, CARD_COLORS, build_qss, set_dark,
@@ -48,6 +48,7 @@ UNDO_MAX_BYTES = 64 * 1024 * 1024
 # مفاتيح الترجمة لأدوات التعليق (إصلاح: المفتاح الصحيح tool_signature)
 TOOL_KEYS = {
     "pointer": "tool_pointer",
+    "select": "tool_select",
     "highlight": "tool_highlight",
     "note": "tool_note",
     "freehand": "tool_freehand",
@@ -314,18 +315,26 @@ class PageLabel(QLabel):
         self.zoom = 1.0
         self._drag_pts = []
         self._rubber = None
+        self._sel_start = None
+        self._sel_rect = None
+        self._sel_add = False
+        self._move_start = None
+        self._move_delta = None
         self.setObjectName("pageLabel")
         self.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
         self.setAlignment(Qt.AlignCenter)
         self.setScaledContents(True)
 
-    def _page_pt(self, ev):
+    def _display_pt(self, ev):
         # توافق Qt5/Qt6: position() غير موجودة في PySide2
         try:
             p = ev.position()
         except AttributeError:
             p = ev.localPos()
-        return fitz.Point(p.x() / self.zoom, p.y() / self.zoom)
+        return fitz.Point(p.x(), p.y())
+
+    def _page_pt(self, ev):
+        return self.win.display_to_page_point(self.index, self._display_pt(ev))
 
     def mousePressEvent(self, ev):
         mode = self.win.tool_mode
@@ -337,6 +346,20 @@ class PageLabel(QLabel):
                 self._drag_pts = [self._page_pt(ev)]
                 self._rubber = None
                 return
+            if mode == "select":
+                self._sel_start = self._display_pt(ev)
+                self._sel_rect = None
+                self._sel_add = bool(ev.modifiers() & Qt.ControlModifier)
+                self._move_delta = None
+                if self.win.edit_selection_start(
+                        self.index, self._page_pt(ev), self._sel_add):
+                    self._move_start = self._sel_start
+                else:
+                    self._move_start = None
+                    self._sel_rect = QRectF(
+                        self._sel_start.x, self._sel_start.y, 0, 0)
+                self.update()
+                return
         super().mousePressEvent(ev)
 
     def mouseMoveEvent(self, ev):
@@ -346,6 +369,19 @@ class PageLabel(QLabel):
                 self._drag_pts.append(pt)
             else:
                 self._rubber = (self._drag_pts[0], pt)
+            self.update()
+            return
+        if self._sel_start is not None:
+            cur = self._display_pt(ev)
+            if self._move_start is not None:
+                self._move_delta = (cur.x - self._move_start.x,
+                                    cur.y - self._move_start.y)
+            else:
+                x0 = min(self._sel_start.x, cur.x)
+                y0 = min(self._sel_start.y, cur.y)
+                self._sel_rect = QRectF(
+                    x0, y0, abs(cur.x - self._sel_start.x),
+                    abs(cur.y - self._sel_start.y))
             self.update()
             return
         super().mouseMoveEvent(ev)
@@ -362,27 +398,57 @@ class PageLabel(QLabel):
             elif self.win.tool_mode == "freehand" and len(pts) > 1:
                 self.win.on_freehand(self.index, pts)
             return
+        if self._sel_start is not None:
+            start, rect = self._sel_start, self._sel_rect
+            delta = self._move_delta
+            self._sel_start = None
+            self._sel_rect = None
+            self._move_start = None
+            self._move_delta = None
+            self.update()
+            if delta and (abs(delta[0]) > 2 or abs(delta[1]) > 2):
+                self.win.edit_move_selection(self.index, delta[0], delta[1])
+            elif rect is not None and (rect.width() > 3 or rect.height() > 3):
+                self.win.edit_select_rect(
+                    self.index, self.win.display_rect_to_page(self.index, rect),
+                    self._sel_add)
+            else:
+                self.win.edit_select_at(self.index, self._page_pt(ev),
+                                        self._sel_add)
+            return
         super().mouseReleaseEvent(ev)
 
     def paintEvent(self, ev):
         super().paintEvent(ev)
-        if not self._drag_pts:
-            return
         painter = QPainter(self)
         painter.setRenderHint(QPainter.Antialiasing)
-        if self.win.tool_mode == "freehand":
-            pen = QPen(QColor(200, 30, 30), 2)
-            painter.setPen(pen)
-            pts = [pt * self.zoom for pt in self._drag_pts]
-            for a, b in zip(pts, pts[1:]):
-                painter.drawLine(a.x, a.y, b.x, b.y)
-        else:
+        if self.win.tool_mode == "select":
+            self.win.paint_edit_selection(
+                painter, self.index, self._move_delta)
+        if self._drag_pts:
+            if self.win.tool_mode == "freehand":
+                painter.setPen(QPen(QColor(200, 30, 30), 2))
+                for a, b in zip(self._drag_pts, self._drag_pts[1:]):
+                    pa = self.win.page_rect_to_display(
+                        self.index, fitz.Rect(a.x, a.y, a.x, a.y)).top_left
+                    pb = self.win.page_rect_to_display(
+                        self.index, fitz.Rect(b.x, b.y, b.x, b.y)).top_left
+                    painter.drawLine(pa.x(), pa.y(), pb.x(), pb.y())
+            else:
+                painter.setPen(QPen(QColor(30, 120, 220), 1, Qt.DashLine))
+                painter.setBrush(QColor(255, 230, 0, 60))
+                r0, r1 = self._rubber or (self._drag_pts[0], self._drag_pts[0])
+                pa = self.win.page_rect_to_display(
+                    self.index, fitz.Rect(r0.x, r0.y, r0.x, r0.y)).top_left
+                pb = self.win.page_rect_to_display(
+                    self.index, fitz.Rect(r1.x, r1.y, r1.x, r1.y)).top_left
+                painter.drawRect(QRectF(
+                    min(pa.x, pb.x), min(pa.y, pb.y),
+                    abs(pb.x - pa.x), abs(pb.y - pa.y)))
+        elif self._sel_rect is not None:
             painter.setPen(QPen(QColor(30, 120, 220), 1, Qt.DashLine))
-            painter.setBrush(QColor(255, 230, 0, 60))
-            r0, r1 = self._rubber or (self._drag_pts[0], self._drag_pts[0])
-            x0, x1 = sorted((r0.x * self.zoom, r1.x * self.zoom))
-            y0, y1 = sorted((r0.y * self.zoom, r1.y * self.zoom))
-            painter.drawRect(QRectF(x0, y0, x1 - x0, y1 - y0))
+            painter.setBrush(QColor(30, 120, 220, 35))
+            painter.drawRect(self._sel_rect)
         painter.end()
 
 
@@ -435,8 +501,11 @@ class MainWindow(QMainWindow):
         self.dirty = False
         self.zoom = 1.2
         self.zoom_mode = "fit_width"
-        self.tool_mode = "pointer"
+        self.tool_mode = "select"
         self.sign_path = None
+        self.edit_selection = editing.Selection()
+        self._edit_models = {}
+        self.edit_command_stack = editing.CommandStack(limit=100)
         self._password = None
         self.search_hits = {}
         self.page_labels = []
@@ -612,6 +681,7 @@ class MainWindow(QMainWindow):
         self._store_active_tab()
         self._active_tab = index
         self._restore_tab_state(self._tab_states[index])
+        self._reset_edit_state()
 
     def _on_tab_changed(self, index):
         if self._switching_tab or index < 0 or index == self._active_tab:
@@ -879,7 +949,7 @@ class MainWindow(QMainWindow):
         tools.addAction(act)
         self._toolbar_texts.append((act, "close_file"))
 
-        self.set_tool("pointer")
+        self.set_tool("select")
 
     def _build_shortcuts(self):
         self.act_focus_find = QAction(self)
@@ -1004,6 +1074,12 @@ class MainWindow(QMainWindow):
         self._menu_action(m_edit, "rotate_ccw", lambda: self.rotate_page(-90),
                           "rotate", needs_doc=True)
         m_edit.addSeparator()
+        self._menu_action(m_edit, "tool_select",
+                          lambda: self.set_tool("select"), "pointer",
+                          needs_doc=True)
+        self._menu_action(m_edit, "clear_selection",
+                          self.clear_edit_selection, "close", needs_doc=True)
+        m_edit.addSeparator()
         self._menu_action(m_edit, "forms", self.fill_forms, "text",
                           needs_doc=True)
 
@@ -1022,6 +1098,8 @@ class MainWindow(QMainWindow):
                           needs_file=True)
         self._menu_action(m_tools, "ocr", self.run_ocr, "text",
                           needs_file=True)
+        self._menu_action(m_tools, "ocr_manager",
+                          self.manage_ocr_languages, "text")
 
         # --- عرض ---
         m_view = bar.addMenu(i18n.tr("view_menu"))
@@ -1250,7 +1328,16 @@ class MainWindow(QMainWindow):
             return False
         return True
 
+    def _reset_edit_state(self):
+        """Drop cached page objects when the document geometry changes."""
+        self.edit_selection.clear()
+        self._edit_models = {}
+        self.edit_command_stack.clear()
+        for lbl in getattr(self, "page_labels", []):
+            lbl.update()
+
     def _mark_dirty(self):
+        self._edit_models.clear()
         self.dirty = True
         # أي تعديل يبطل نتائج البحث المحفوظة (منع نتائج قديمة عند إعادة البحث)
         self.search_hits = {}
@@ -1499,6 +1586,7 @@ class MainWindow(QMainWindow):
 
         self.doc = doc
         self.file_path = path
+        self._reset_edit_state()
         self.dirty = False
         self.search_hits = {}
         self.sign_path = None
@@ -1831,6 +1919,7 @@ class MainWindow(QMainWindow):
             return False
         old = self.doc
         self.doc = doc
+        self._reset_edit_state()
         if old is not None:
             try:
                 old.close()
@@ -2345,6 +2434,179 @@ class MainWindow(QMainWindow):
             self._refit_timer.start(140)
 
     # ------------------------------------------------------------------
+    # محرر PDF: تحديد العناصر والإحداثيات (طبقة تأسيسية)
+    # ------------------------------------------------------------------
+    def _edit_mapper(self, idx):
+        with pdf_ops.FITZ_LOCK:
+            return editing.CoordinateMapper(self.doc[idx], self.zoom)
+
+    def display_to_page_point(self, idx, point):
+        if not self.doc or idx >= self.page_count():
+            return fitz.Point(0, 0)
+        try:
+            with pdf_ops.FITZ_LOCK:
+                return self._edit_mapper(idx).display_to_page(
+                    fitz.Point(point.x, point.y))
+        except Exception:
+            return fitz.Point(point.x / self.zoom, point.y / self.zoom)
+
+    def display_rect_to_page(self, idx, rect):
+        if not self.doc or idx >= self.page_count():
+            return fitz.Rect(0, 0, 0, 0)
+        try:
+            with pdf_ops.FITZ_LOCK:
+                return self._edit_mapper(idx).display_to_rect(rect)
+        except Exception:
+            r = QRectF(rect).normalized()
+            return fitz.Rect(r.x() / self.zoom, r.y() / self.zoom,
+                             (r.x() + r.width()) / self.zoom,
+                             (r.y() + r.height()) / self.zoom)
+
+    def page_rect_to_display(self, idx, rect):
+        if not self.doc or idx >= self.page_count():
+            return QRectF(0, 0, 0, 0)
+        try:
+            with pdf_ops.FITZ_LOCK:
+                r = self._edit_mapper(idx).rect_to_display(rect)
+                return QRectF(r.x0, r.y0, r.width, r.height)
+        except Exception:
+            return QRectF(rect.x0 * self.zoom, rect.y0 * self.zoom,
+                          (rect.x1 - rect.x0) * self.zoom,
+                          (rect.y1 - rect.y0) * self.zoom)
+
+    def _edit_model(self, idx):
+        model = self._edit_models.get(idx)
+        if model is None:
+            with pdf_ops.FITZ_LOCK:
+                model = editing.analyze_page(self.doc[idx], idx)
+            self._edit_models[idx] = model
+        return model
+
+    def _edit_selection_msg(self):
+        self.status.showMessage(
+            i18n.tr("selection_count", len(self.edit_selection)), 3000)
+
+    def _refresh_edit_labels(self):
+        for lbl in self.page_labels:
+            lbl.update()
+
+    def edit_select_at(self, idx, page_point, additive=False):
+        if not self.doc:
+            return
+        try:
+            el = editing.hit_test(self._edit_model(idx).elements,
+                                  page_point)
+            if not additive:
+                self.edit_selection.clear()
+            if el is not None:
+                self.edit_selection.add(el, toggle=additive)
+            self._refresh_edit_labels()
+            self._edit_selection_msg()
+        except Exception as exc:
+            self._error(str(exc))
+
+    def edit_select_rect(self, idx, page_rect, additive=False):
+        if not self.doc:
+            return
+        try:
+            rect = editing.normalize_rect(page_rect)
+            found = (editing.elements_in_rect(self._edit_model(idx).elements,
+                                              rect) if rect else [])
+            if not additive:
+                self.edit_selection.clear()
+            for el in found:
+                self.edit_selection.add(el)
+            self._refresh_edit_labels()
+            self._edit_selection_msg()
+        except Exception as exc:
+            self._error(str(exc))
+
+    def edit_selection_start(self, idx, page_point, additive=False):
+        """Select on press; return True when a drag should move the selection."""
+        try:
+            el = editing.hit_test(self._edit_model(idx).elements, page_point)
+            if el is None:
+                if not additive:
+                    self.edit_selection.clear()
+                    self._refresh_edit_labels()
+                return False
+            current = self.edit_selection.for_page(idx)
+            if el not in current:
+                if not additive:
+                    self.edit_selection.clear()
+                self.edit_selection.add(el)
+                self._refresh_edit_labels()
+                self._edit_selection_msg()
+            return bool(self.edit_selection.movable_items())
+        except Exception as exc:
+            self._error(str(exc))
+            return False
+
+    def edit_move_selection(self, idx, dx, dy):
+        """Move selected annotations (original page content stays untouched)."""
+        items = [e for e in self.edit_selection.for_page(idx) if e.movable]
+        if not items:
+            return
+        try:
+            with pdf_ops.FITZ_LOCK:
+                mapper = self._edit_mapper(idx)
+                pdx, pdy = mapper.delta_to_page(dx, dy)
+                page = self.doc[idx]
+                before = {e.xref for e in items}
+                self._push_undo()
+                moved = editing.translate_annotations(page, items, pdx, pdy)
+            if not moved:
+                return
+            self._mark_dirty()
+            self.render_page(idx)
+            # Keep the same annotations selected after they moved.
+            self.edit_selection.remove_page(idx)
+            with pdf_ops.FITZ_LOCK:
+                model = editing.analyze_page(self.doc[idx], idx)
+            self._edit_models[idx] = model
+            for el in model.elements:
+                if el.kind == "annotation" and el.xref in before:
+                    self.edit_selection.add(el)
+            self._refresh_edit_labels()
+            self.status.showMessage(i18n.tr("selection_moved"), 3000)
+        except Exception as exc:
+            self._error(str(exc))
+
+    def clear_edit_selection(self):
+        self.edit_selection.clear()
+        self._refresh_edit_labels()
+        self.status.showMessage(i18n.tr("selection_cleared"), 3000)
+
+    def paint_edit_selection(self, painter, idx, display_delta=None):
+        items = self.edit_selection.for_page(idx)
+        if not items:
+            return
+        ox, oy = display_delta or (0, 0)
+        pen = QPen(QColor(25, 110, 230), 2)
+        painter.setPen(pen)
+        painter.setBrush(QColor(25, 110, 230, 35))
+        rects = []
+        for el in items:
+            r = self.page_rect_to_display(idx, el.rect())
+            r = QRectF(r.x() + ox, r.y() + oy, r.width(), r.height())
+            painter.drawRect(r)
+            rects.append(r)
+        if rects:
+            outer = QRectF(rects[0])
+            for r in rects[1:]:
+                outer = outer.united(r)
+            painter.setBrush(Qt.NoBrush)
+            painter.setPen(QPen(QColor(25, 110, 230), 1, Qt.DashLine))
+            painter.drawRect(outer)
+            painter.setBrush(QColor(255, 255, 255))
+            painter.setPen(QPen(QColor(25, 110, 230), 1))
+            for px, py in ((outer.left(), outer.top()),
+                           (outer.right(), outer.top()),
+                           (outer.left(), outer.bottom()),
+                           (outer.right(), outer.bottom())):
+                painter.drawRect(QRectF(px - 3, py - 3, 6, 6))
+
+    # ------------------------------------------------------------------
     # أدوات التعليق التوضيحي
     # ------------------------------------------------------------------
     def set_tool(self, mode):
@@ -2353,9 +2615,13 @@ class MainWindow(QMainWindow):
         self.tool_mode = mode
         for m, act in getattr(self, "tool_actions", {}).items():
             act.setChecked(m == mode)
-        cursor = Qt.ArrowCursor if mode == "pointer" else Qt.CrossCursor
+        cursor = (Qt.ArrowCursor if mode in ("pointer", "select")
+                  else Qt.CrossCursor)
         if hasattr(self, "canvas"):
             self.canvas.setCursor(cursor)
+        if mode != "select":
+            self.edit_selection.clear()
+            self._refresh_edit_labels()
         if self.doc and mode != "pointer":
             key = "signature_hint" if mode == "sign" else TOOL_KEYS[mode]
             self.status.showMessage(i18n.tr(key), 5000)
@@ -2587,6 +2853,7 @@ class MainWindow(QMainWindow):
             page = self.doc[idx]
             page.set_rotation((page.rotation + delta) % 360)
             self._mark_dirty()
+            self._reset_edit_state()
             self._cache_page_sizes()
             self.render_all()
             self._rebuild_thumb_items()
@@ -2956,6 +3223,13 @@ class MainWindow(QMainWindow):
         except Exception as e:
             self._error(str(e))
 
+    def manage_ocr_languages(self):
+        try:
+            from .ocr_dialog import run_manager
+            run_manager(self)
+        except Exception as exc:
+            self._error(str(exc))
+
     def run_ocr(self):
         if not self._need_file():
             return
@@ -2989,25 +3263,22 @@ class MainWindow(QMainWindow):
                 i18n.tr("ocr_missing_lang", ", ".join(missing)) + "\n\n" +
                 i18n.tr("ocr_offline"))
 
-        choices = []
-        if wanted:
-            choices.append((i18n.tr("ocr_auto") + " (" + "+".join(wanted) + ")",
-                            "+".join(wanted)))
-        for code in sorted(installed):
-            name = pdf_ops.OCR_LANG_CODES.get(code, code)
-            choices.append(("%s (%s)" % (name, code), code))
-        if not choices:
+        code = ""
+        if len(installed) == 1:
+            code = next(iter(installed))
+        else:
+            try:
+                from .ocr_dialog import choose_languages
+                code = choose_languages(self, installed)
+            except Exception as exc:
+                self._error(str(exc))
+                return
+            if not code:
+                return
+        if not code:
             QMessageBox.warning(self, i18n.tr("ocr"),
                                 i18n.tr("ocr_no_langs"))
             return
-
-        labels = [label for label, _code in choices]
-        default = 0  # الخيار المشترك أولاً (عربي + فرنسي + إنجليزي)
-        lang_name, ok = QInputDialog.getItem(
-            self, i18n.tr("ocr"), i18n.tr("ocr_lang"), labels, default, False)
-        if not ok:
-            return
-        code = next(c for label, c in choices if label == lang_name)
         out = self._out_save_path("ocr.pdf")
         if not out:
             return

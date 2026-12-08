@@ -553,7 +553,20 @@ class LibraryDialog(QDialog):
 
     def _update_texts(self):
         self.setWindowTitle(i18n.tr("library"))
+        self.setLayoutDirection(
+            Qt.RightToLeft if i18n.is_rtl() else Qt.LeftToRight)
         self.title.setText(i18n.tr("library"))
+        sort_keys = dict(SORT_CHOICES)
+        for i in range(self.sort.count()):
+            key = sort_keys.get(self.sort.itemData(i))
+            if key:
+                self.sort.setItemText(i, i18n.tr(key))
+        self._reload_categories()
+        # Size each menu to its widest translated label so long French/Russian
+        # text is not elided ("Toutes les catég…", "Plus récents d'ab…").
+        for combo, minimum in ((self.category, 150), (self.sort, 170)):
+            combo.setSizeAdjustPolicy(QComboBox.AdjustToContents)
+            self._fit_combo(combo, minimum)
         self.add_btn.setText(i18n.tr("library_add"))
         self.search.setPlaceholderText(i18n.tr("library_search"))
         self.search.setToolTip(i18n.tr("library_search"))
@@ -569,6 +582,27 @@ class LibraryDialog(QDialog):
             close_btn.setText(i18n.tr("close"))
         self.grid_btn.setChecked(self._view == "grid")
         self.list_btn.setChecked(self._view != "grid")
+        if hasattr(self, "count") and hasattr(self, "empty"):
+            self._refresh()
+
+    @staticmethod
+    def _fit_combo(combo, minimum):
+        """Set a combo's minimum width from its widest item text."""
+        metrics = combo.fontMetrics()
+        advance = getattr(metrics, "horizontalAdvance", None) or metrics.width
+        widest = 0
+        for i in range(combo.count()):
+            try:
+                widest = max(widest, advance(combo.itemText(i)))
+            except Exception:
+                pass
+        # leave room for the drop-down arrow and frame padding
+        combo.setMinimumWidth(max(minimum, widest + 42))
+        combo.updateGeometry()
+
+    def retranslate(self):
+        """Public hook for instant language switching."""
+        self._update_texts()
 
     # ------------------------------------------------------------------
     # الفئات والعرض
