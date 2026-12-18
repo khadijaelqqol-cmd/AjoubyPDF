@@ -4,19 +4,23 @@
 
 A lightweight Windows desktop PDF reader and editor in the spirit of Adobe Acrobat, with a simple, child-friendly interface, full RTL support, and **19 languages**.
 
-`Version 1.7.1` · `Windows 7 / 8 / 10 / 11 (64-bit)` · `19 languages` · `Arabic RTL`
+`Version 1.8.0` · `Windows 7 / 8 / 10 / 11 (64-bit)` · `19 languages` · `Arabic RTL`
 
 ---
 
-## 🚀 Try AjoubyPDF 1.7.1
+## 🚀 Try AjoubyPDF 1.8.0
 
-We invite Windows users to download and try AjoubyPDF 1.7.1.
+We invite Windows users to download, install and try AjoubyPDF 1.8.0.
 
-- **Release:** [AjoubyPDF 1.7.1 source](https://github.com/khadijaelqqol-cmd/AjoubyPDF/releases/tag/v1.7.1)
+- **Release:** [AjoubyPDF 1.8.0](https://github.com/khadijaelqqol-cmd/AjoubyPDF/releases/tag/v1.8.0)
 - **Feedback and bugs:** [GitHub Issues](https://github.com/khadijaelqqol-cmd/AjoubyPDF/issues)
 
-> **Source-only release.** 1.7.1 does **not** include a Windows installer (no `.exe`).
-> You download the source and start it with `python main.py`.
+> **Windows installers are included in 1.8.0.** Download `AjoubyPDF_Setup_win10.exe`
+> (Windows 10/11, about 41 MB) or `AjoubyPDF_Setup_win7.exe` (Windows 7/8, about 33 MB)
+> and verify it against `SHA256SUMS.txt` on the release page. The installers are **not
+> code-signed**. Full steps: [Install guide](docs/INSTALL.en.md).
+
+### Run from source (alternative)
 
 ### Requirements
 
@@ -27,8 +31,8 @@ We invite Windows users to download and try AjoubyPDF 1.7.1.
 
 ### Run it step by step
 
-1. On the [release page](https://github.com/khadijaelqqol-cmd/AjoubyPDF/releases/tag/v1.7.1), download
-   **`AjoubyPDF-1.7.1-source.zip`** and verify it against `SHA256SUMS.txt` on the same page.
+1. On the [release page](https://github.com/khadijaelqqol-cmd/AjoubyPDF/releases/tag/v1.8.0), download
+   **`AjoubyPDF-1.8.0-source.zip`** and verify it against `SHA256SUMS.txt` on the same page.
 2. Extract the ZIP to a normal folder, for example `C:\Users\<you>\AjoubyPDF`.
 3. Open **Command Prompt** in that folder (type `cmd` in the folder's address bar and press Enter),
    then install the dependencies once:
@@ -65,12 +69,14 @@ and reopen Command Prompt.
 
 ---
 
-## What's new in 1.7.1
+## What's new in 1.8.0
 
-- **1.7.1 polish**: reliable Arabic/RTL and CJK fonts via a safe fallback chain, full 19-language PDF Library checks, an OCR manager with real progress/cancellation and packs that survive updates, and startup memory restored to the 1.6.0 level. The standalone custom uninstaller was removed in favour of the standard Windows uninstaller.
-- **Element selection and moving**: a new select tool detects text, images, fonts, shapes and annotations, supports click and rubber-band multi-select, maps coordinates correctly across zoom, rotation and CropBox, and integrates with undo/redo. Only annotations can actually be moved; original text and images are selectable without pretending to re-edit original PDF text.
-- **Complete 19-language localization**: every PDF Library and UI key is translated in all 19 languages, with RTL support, instant switching, and logging of any key that falls back to English.
-- **OCR language manager**: discovers Tesseract and installed or installable packs, offers optional HTTPS downloads with SHA-256 verification and atomic safe installs, supports multiple languages per document and RTL, and keeps OCR fully offline once packs are installed.
+- **Official Windows installers**: Inno Setup builds for Windows 10/11 (`AjoubyPDF_Setup_win10.exe`, about 41 MB) and Windows 7/8 (`AjoubyPDF_Setup_win7.exe`, about 33 MB), with in-place upgrade over previous versions and preserved user settings.
+- **Much lighter app**: the installed folder shrank from about 259 MB to about 124 MB (Windows 10/11) by removing unused PyMuPDF layout-analysis models and headers, unused Qt Quick/QML/OpenGL/Network/Svg/Pdf binaries, translations and plugins, and optional NumPy. PDF rendering and OCR quality are unchanged.
+- **Faster, leaner startup**: the Qt stylesheet is now applied once instead of twice, and drawn interface icons are cached with a bounded 256-entry cache.
+- **Cleaner memory handling**: edit models, edit history, search text and passwords are released when a tab or the window closes.
+- **No self-delete remnants**: there is no self-delete or custom-uninstaller code, button, translation, script or build artifact; only the standard Windows uninstaller remains.
+- **Previous polish kept**: 19-language UI and PDF Library, Arabic/RTL and CJK font fallbacks, OCR language manager with progress/cancellation, lazy thumbnails and page rendering.
 
 Full history: [CHANGELOG.md](CHANGELOG.md)
 
@@ -104,12 +110,18 @@ The whole UI switches to right-to-left for Arabic and Persian, and the choice is
 
 ---
 
-## No installer in 1.7.1
+## Installers for 1.8.0
 
-This release is **source-only**: the Windows installers (`AjoubyPDF_Setup_win10.exe` and
-`AjoubyPDF_Setup_win7.exe`) are **not** part of 1.7.1. Any future installers will be attached
-to a later release on the [Releases page](https://github.com/khadijaelqqol-cmd/AjoubyPDF/releases).
-Until then, use the source steps above.
+This release includes both Windows installers on the
+[Releases page](https://github.com/khadijaelqqol-cmd/AjoubyPDF/releases/tag/v1.8.0):
+
+- `AjoubyPDF_Setup_win10.exe` — Windows 10/11 (64-bit), about **41 MB**
+- `AjoubyPDF_Setup_win7.exe` — Windows 7/8 (64-bit), about **33 MB**
+
+Run the new installer over the old version to update: user settings in
+`HKCU\Software\Ajouby\Ajouby PDF` are preserved. Uninstall through **Settings → Apps**
+(the standard Windows uninstaller). The installers are **not code-signed**, so
+SmartScreen may warn you. Steps and silent-install options: [Install guide](docs/INSTALL.en.md).
 
 ---
 
@@ -153,9 +165,11 @@ python scripts\package_release.py
 python scripts\release_security.py verify
 ```
 
-`package_release.py` refuses installers whose Windows `ProductVersion` does
-not match the application version, so an old build cannot be published as
-1.7.1.
+The build scripts run `scripts\prune_bundle.py` after PyInstaller to drop
+unused layout-analysis models, Qt modules/plugins and optional NumPy from the
+bundle (about 110 MB saved on Windows 10/11). `package_release.py` refuses
+installers whose Windows `ProductVersion` does not match the application
+version, so an old build cannot be published as 1.8.0.
 
 Optional signing requires a real certificate; without one the files stay
 unsigned:
@@ -167,7 +181,7 @@ python scripts\release_security.py status
 python scripts\release_security.py sign release\installers\*.exe
 ```
 
-Output: `dist\AjoubyPDF-1.7.1-source.zip` - see [release/README.md](release/README.md).
+Output: `dist\AjoubyPDF-1.8.0-source.zip` - see [release/README.md](release/README.md).
 
 ---
 
@@ -227,9 +241,9 @@ Screenshots help. Remove PDF content and any personal information before posting
 
 - **Antivirus**: the app is not code-signed, and future PyInstaller builds may be flagged. Only add a folder to your exclusions if you trust the build.
 - **OCR** requires [Tesseract](https://github.com/UB-Mannheim/tesseract/wiki) plus the `ara`, `fra` and `eng` traineddata packs, installed locally and available on `PATH` (or configured explicitly). It runs offline and never uploads documents.
-- **Code signing**: no signed binaries are published for 1.7.1. `release_security.py` only signs when a real certificate is supplied and never labels an unsigned file as signed.
+- **Code signing**: no signed binaries are published for 1.8.0. `release_security.py` only signs when a real certificate is supplied and never labels an unsigned file as signed.
 - Password-protected PDFs ask for the password once and are saved with the same protection.
-- **Memory**: lazy page and thumbnail rendering, with a 12-megapixel zoom cap. A 500-page document measured around 140 MB total, about 110 MB of which is the Qt engine itself.
+- **Memory**: lazy page and thumbnail rendering, with a 12-megapixel zoom cap. The 1.8.0 Windows 10/11 build uses about 135 MB working set at idle; opening a 200-page text PDF added about 33 MB and released it on close. The installed folder is about 124 MB (down from about 259 MB in 1.7.1).
 
 ---
 
@@ -246,4 +260,4 @@ Screenshots help. Remove PDF content and any personal information before posting
 
 ---
 
-Made with ❤️ — **Ajouby PDF** 1.7.1
+Made with ❤️ — **Ajouby PDF** 1.8.0

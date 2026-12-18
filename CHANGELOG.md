@@ -1,5 +1,25 @@
 # سجل التغييرات / Changelog
 
+## 1.8.0 — 2026-12-18
+
+### العربية
+
+- **مثبّتات Windows الرسمية (Inno Setup)**: `AjoubyPDF_Setup_win10.exe` لويندوز 10/11 (نحو 41 MB) و`AjoubyPDF_Setup_win7.exe` لويندوز 7/8 (نحو 33 MB)، بترقية فوق الإصدار السابق، مع الحفاظ على الإعدادات والاختصارات وإلغاء تثبيت قياسي. المثبّتان **غير موقّعين رقمياً**.
+- **تخفيف الحزمة**: إزالة نماذج تحليل التخطيط وملفات التطوير غير المستخدمة من PyMuPDF، ووحدات/ترجمات/إضافات Qt غير المستخدمة (Quick/QML/OpenGL/Network/Svg/Pdf)، وNumPy الاختياري؛ انخفض مجلد التثبيت من نحو 259 MB إلى نحو 124 MB (ويندوز 10/11) دون تغيير جودة العرض أو OCR.
+- **أداء الإقلاع**: تطبيق QSS مرة واحدة بدل مرتين، وتخزين مؤقت محدود (256) للأيقونات المرسومة.
+- **إدارة الموارد**: تحرير نماذج التحرير وسجل التعديل والبحث وكلمة المرور عند إغلاق التبويب أو النافذة.
+- **تأكيد غياب الحذف الذاتي**: لا كود/زر/ترجمة/سكربت/ملف حذف ذاتي أو إلغاء تثبيت مخصص؛ يبقى مثبّت Windows القياسي فقط.
+- **الاختبارات**: جميع اختبارات الوحدات + فحص ذاتي للنسخ المبنية (win10 وwin7) + تحديث الإصدار في الكود والتوثيق.
+
+### English
+
+- **Official Windows installers (Inno Setup)**: `AjoubyPDF_Setup_win10.exe` for Windows 10/11 (about 41 MB) and `AjoubyPDF_Setup_win7.exe` for Windows 7/8 (about 33 MB), upgrading in place over the previous version, preserving settings and shortcuts, with standard uninstall. Both installers are **not code-signed**.
+- **Smaller bundle**: removed unused PyMuPDF layout-analysis models and development files, unused Qt modules/translations/plugins (Quick/QML/OpenGL/Network/Svg/Pdf), and optional NumPy; the installed folder shrank from about 259 MB to about 124 MB (Windows 10/11) with no change to rendering or OCR quality.
+- **Startup performance**: the Qt stylesheet is applied once instead of twice, and drawn icons use a bounded 256-entry cache.
+- **Resource handling**: edit models, edit history, search state and passwords are released when a tab or the window closes.
+- **Self-delete removal confirmed**: no self-delete or custom-uninstaller code, button, translation, script or build file remains; only the standard Windows uninstaller is kept.
+- **Tests**: all unit tests + self-test of the frozen builds (win10 and win7) + version consistency across code and documentation.
+
 ## 1.7.1 — 2026-12-08
 
 ### العربية

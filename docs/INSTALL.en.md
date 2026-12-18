@@ -1,8 +1,8 @@
 # Ajouby PDF — Installation Guide
 
-This guide walks through installing **Ajouby PDF 1.7.1** on Windows, including the language choices at the start of setup.
+This guide walks through installing **Ajouby PDF 1.8.0** on Windows, including the language choices at the start of setup.
 
-> **1.7.1 note:** this release is **source-only** and does not include a Windows installer. The steps below apply once installer builds are available; to run 1.7.1 now, follow the source steps in the [README](../README.en.md).
+> **1.8.0 note:** this release includes Windows installers (`AjoubyPDF_Setup_win10.exe` for Windows 10/11 and `AjoubyPDF_Setup_win7.exe` for Windows 7/8). The installers are **not code-signed**. To run from source instead, follow the steps in the [README](../README.en.md).
 
 ---
 
@@ -15,7 +15,7 @@ This guide walks through installing **Ajouby PDF 1.7.1** on Windows, including t
 | Windows XP | — | Not supported |
 
 - The installers are not code-signed yet, so Windows **SmartScreen** may warn you.
-- The Windows 10/11 installer is about **102 MB**; the Windows 7/8 installer is about **46 MB**.
+- The Windows 10/11 installer is about **41 MB**; the Windows 7/8 installer is about **33 MB**.
 
 ---
 

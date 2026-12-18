@@ -23,10 +23,23 @@ echo [1/2] Running PyInstaller with Python 3.8...
   --add-data "assets\ajouby.png;assets" ^
   --hidden-import fitz --hidden-import pymupdf ^
   --hidden-import docx --hidden-import openpyxl ^
+  --exclude-module numpy --exclude-module tkinter --exclude-module unittest ^
+  --exclude-module PySide6.QtQuick --exclude-module PySide6.QtQml ^
+  --exclude-module PySide6.QtQmlModels --exclude-module PySide6.QtOpenGL ^
+  --exclude-module PySide6.QtPdf --exclude-module PySide6.QtNetwork ^
+  --exclude-module PySide6.QtSvg --exclude-module PySide6.QtDBus ^
+  --exclude-module PySide2.QtQuick --exclude-module PySide2.QtQml ^
+  --exclude-module PySide2.QtQmlModels --exclude-module PySide2.QtOpenGL ^
+  --exclude-module PySide2.QtPdf --exclude-module PySide2.QtNetwork ^
+  --exclude-module PySide2.QtSvg --exclude-module PySide2.QtDBus ^
   --distpath "%STAGE%" --workpath "build" ^
   main.py
 if errorlevel 1 goto :failed
 if not exist "%STAGE%\AjoubyPDF_win7\AjoubyPDF_win7.exe" goto :failed
+
+echo [1b/2] Pruning unused models/Qt components...
+%PY% "scripts\prune_bundle.py" "%STAGE%\AjoubyPDF_win7"
+if errorlevel 1 goto :failed
 
 echo [2/2] Installing the new build...
 if exist "%OLD%" rmdir /s /q "%OLD%"

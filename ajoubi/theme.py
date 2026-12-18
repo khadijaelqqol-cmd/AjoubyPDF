@@ -438,11 +438,27 @@ _ICONS = {
 }
 
 
+_PIXMAP_CACHE = {}
+_PIXMAP_CACHE_LIMIT = 256
+
+
+def _color_key(color):
+    if color is None:
+        return None
+    if isinstance(color, QColor):
+        return color.rgba()
+    return QColor(color).rgba()
+
+
 def pixmap(name, size=ICON_SIZE, color=None, mirror=False):
     """يرسم أيقونة بحجم دقيق (mirror يقلبها أفقياً لواجهات RTL)"""
     draw = _ICONS.get(name)
     if not draw:
         return QPixmap()
+    key = (name, int(round(size)), _color_key(color), bool(mirror))
+    cached = _PIXMAP_CACHE.get(key)
+    if cached is not None:
+        return cached
     scale = 2.0
     px = max(8, int(round(size * scale)))
     pm = QPixmap(px, px)
@@ -460,6 +476,9 @@ def pixmap(name, size=ICON_SIZE, color=None, mirror=False):
     p.setBrush(Qt.NoBrush)
     draw(p)
     p.end()
+    if len(_PIXMAP_CACHE) >= _PIXMAP_CACHE_LIMIT:
+        _PIXMAP_CACHE.pop(next(iter(_PIXMAP_CACHE)), None)
+    _PIXMAP_CACHE[key] = pm
     return pm
 
 

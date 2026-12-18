@@ -9,7 +9,7 @@ from ajoubi.qt_compat import (
     app_icon_path,
 )
 from ajoubi import i18n, APP_NAME, ORG_NAME
-from ajoubi.theme import build_qss, set_dark
+from ajoubi.theme import set_dark
 from ajoubi.main_window import MainWindow
 
 
@@ -184,7 +184,7 @@ def main():
     dark = str(settings.value("dark_mode", False)).strip().lower() in (
         "true", "1", "yes", "on")
     set_dark(dark)
-    app.setStyleSheet(build_qss(dark))
+    # يتم تطبيق QSS مرة واحدة داخل MainWindow.set_dark_mode بعد إنشاء النافذة.
 
     # أيقونة البرنامج
     icon_path = app_icon_path()

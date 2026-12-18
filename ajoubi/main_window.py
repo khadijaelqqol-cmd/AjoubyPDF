@@ -2025,11 +2025,13 @@ class MainWindow(QMainWindow):
                 pass
             st.doc = None
         st.search_hits.clear()
+        st.search_text = ""
         st.page_sizes = []
         st.undo.clear()
         st.redo.clear()
         st.undo_bytes = 0
         st.redo_bytes = 0
+        st.password = None
 
     def close_tab(self, index):
         if not (0 <= index < len(self._tab_states)):
@@ -2053,6 +2055,7 @@ class MainWindow(QMainWindow):
         else:
             self._active_tab = min(index, len(self._tab_states) - 1)
         self._restore_tab_state(self._tab_states[self._active_tab])
+        self._reset_edit_state()
         self.status.showMessage(i18n.tr("status_ready"), 3000)
         return True
 
@@ -3303,8 +3306,14 @@ class MainWindow(QMainWindow):
         set_dark(self.dark_mode)
         app = QApplication.instance()
         if app is not None:
-            app.setStyleSheet(build_qss(self.dark_mode))
-        self._refresh_icons()
+            # لا تُعِد تطبيق نفس QSS عند إنشاء نافذة جديدة بالوضع نفسه.
+            if (app.property("ajouby_dark") != self.dark_mode
+                    or not app.styleSheet()):
+                app.setStyleSheet(build_qss(self.dark_mode))
+                app.setProperty("ajouby_dark", self.dark_mode)
+        if getattr(self, "_icons_dark", None) != self.dark_mode:
+            self._refresh_icons()
+            self._icons_dark = self.dark_mode
         if hasattr(self, "home"):
             self.home.set_recent(self.recent)
         act = getattr(self, "act_dark", None)
@@ -3470,6 +3479,8 @@ class MainWindow(QMainWindow):
         self._clear_pages()
         self._thumb_cache.clear()
         self._thumb_loaded.clear()
+        self._edit_models = {}
+        self.edit_command_stack.clear()
         if hasattr(self, "thumb_list"):
             self.thumb_list.clear()
         self.search_hits = {}
