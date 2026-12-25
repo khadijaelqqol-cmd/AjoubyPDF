@@ -1,154 +1,150 @@
-# اجوبي PDF — قارئ ومحرر PDF لويندوز
+# Ajouby PDF — Windows PDF Reader & Editor
 
-**العربية** · [English](README.en.md)
+[العربية](README_AR.md) · **English**
 
-برنامج سطح مكتب خفيف لويندوز لقراءة وتحرير ملفات PDF، شبيه بـ Adobe Acrobat، بواجهة بسيطة يفهمها الطفل، ويدعم **19 لغة** مع اتجاه صحيح من اليمين لليسار للعربية والفارسية.
+A lightweight Windows desktop PDF reader and editor in the spirit of Adobe Acrobat, with a simple, child-friendly interface, full RTL support, and **19 languages**. **English is the default interface and documentation language**; Arabic is fully supported with right-to-left layout.
 
-`الإصدار 1.8.0` · `Windows 7 / 8 / 10 / 11 (64-bit)` · `19 لغة` · `واجهة عربية RTL`
+`Version 1.8.1` · `Windows 7 / 8 / 10 / 11 (64-bit)` · `19 languages` · `English default` · `Arabic RTL`
 
 ---
 
-## 🚀 جرّب AjoubyPDF 1.8.0
+## 🚀 Try AjoubyPDF 1.8.1
 
-ندعو مستخدمي Windows لتنزيل AjoubyPDF 1.8.0 وتثبيته وتجربته.
+We invite Windows users to download, install and try AjoubyPDF 1.8.1.
 
-- **الإصدار:** [AjoubyPDF 1.8.0](https://github.com/khadijaelqqol-cmd/AjoubyPDF/releases/tag/v1.8.0)
-- **الملاحظات والإبلاغ عن الأخطاء:** [GitHub Issues](https://github.com/khadijaelqqol-cmd/AjoubyPDF/issues)
+- **Release:** [AjoubyPDF 1.8.1](https://github.com/khadijaelqqol-cmd/AjoubyPDF/releases/tag/v1.8.1)
+- **Feedback and bugs:** [GitHub Issues](https://github.com/khadijaelqqol-cmd/AjoubyPDF/issues)
+- **Arabic README:** [README_AR.md](README_AR.md)
 
-> **مثبّتات Windows متوفرة في 1.8.0.** نزّل `AjoubyPDF_Setup_win10.exe`
-> (ويندوز 10/11، نحو 41 MB) أو `AjoubyPDF_Setup_win7.exe` (ويندوز 7/8، نحو 33 MB)
-> وتحقّق منه عبر `SHA256SUMS.txt` في صفحة الإصدار. المثبّتات **غير موقّعة رقمياً**.
-> الخطوات الكاملة: [دليل التثبيت](docs/INSTALL.md).
+> **Windows installers are included in 1.8.1.** Download `AjoubyPDF_Setup_win10.exe`
+> (Windows 10/11, about 41 MB) or `AjoubyPDF_Setup_win7.exe` (Windows 7/8, about 33 MB)
+> and verify it against `SHA256SUMS.txt` on the release page. The installers are **not
+> code-signed**. Full steps: [Install guide](docs/INSTALL.en.md).
 
-### التشغيل من المصدر (بديل)
+### Run from source (alternative)
 
-### المتطلبات
+### System requirements
 
-- Windows 10 أو 11، إصدار 64-bit (النظام الوحيد الذي اختُبر عليه هذا الإصدار).
-- Python **3.10 أو أحدث** (تم الاختبار على 3.14). أثناء التثبيت فعّل خيار **Add Python to PATH**.
-- اتصال بالإنترنت عند تثبيت المتطلبات أول مرة؛ ويعمل البرنامج دون إنترنت بعدها.
-- OCR اختياري ويحتاج Tesseract أيضاً؛ وبقية المزايا تعمل دونه.
+- Windows 10 or 11, 64-bit (the only platform this release was tested on).
+- Python **3.10 or newer** (tested on 3.14). During setup, tick **Add Python to PATH**.
+- An internet connection for the first dependency install; the app works offline afterwards.
+- OCR is optional and also needs Tesseract; every other feature works without it.
 
-### التشغيل خطوة بخطوة
+### Run it step by step
 
-1. من [صفحة الإصدار](https://github.com/khadijaelqqol-cmd/AjoubyPDF/releases/tag/v1.8.0) نزّل
-   **`AjoubyPDF-1.8.0-source.zip`** وتحقّق منه عبر `SHA256SUMS.txt` في الصفحة نفسها.
-2. فُكّ ضغط الملف إلى مجلد عادي، مثل `C:\Users\<اسمك>\AjoubyPDF`.
-3. افتح **Command Prompt** داخل المجلد (اكتب `cmd` في شريط عنوان المجلد واضغط Enter)،
-   ثم ثبّت المتطلبات مرة واحدة:
+1. On the [release page](https://github.com/khadijaelqqol-cmd/AjoubyPDF/releases/tag/v1.8.1), download
+   **`AjoubyPDF-1.8.1-source.zip`** and verify it against `SHA256SUMS.txt` on the same page.
+2. Extract the ZIP to a normal folder, for example `C:\Users\<you>\AjoubyPDF`.
+3. Open **Command Prompt** in that folder (type `cmd` in the folder's address bar and press Enter),
+   then install the dependencies once:
    ```bat
    python -m pip install -r requirements.txt
    ```
-4. شغّل البرنامج:
+4. Start the app:
    ```bat
    python main.py
    ```
 
-إذا لم يتعرّف النظام على الأمر `python`، ثبّت Python من [python.org](https://www.python.org/downloads/windows/) ثم أعد فتح Command Prompt.
+If `python` is not recognised, install Python from [python.org](https://www.python.org/downloads/windows/)
+and reopen Command Prompt.
 
-> **التوافق:** اختُبر هذا الإصدار على Windows فقط. لم يُختبر Wine أو Windows Sandbox أو أي طبقة توافق أخرى ولم يُتحقق منها.
-
----
-
-## لماذا هذه الواجهة؟
-
-![الشاشة الرئيسية](docs/screenshots/01_home_ar.png)
-
-- **شاشة بداية واضحة**: أربع بطاقات كبيرة (افتح ملفاً، صور إلى PDF، دمج ملفات، دليل الاستخدام) بدل قوائم متفرقة.
-- **شريط أدوات ذكي**: قبل فتح أي ملف لا تظهر سوى ثلاثة أزرار: «فتح» و«مكتبة PDF» و«دليل». عند فتح مستند تظهر أدوات القراءة، ويظهر شريط أدوات الرسم في صف مستقل.
-- **اسحب وأفلت**: أفلت ملف PDF في النافذة لفتحه، أو عدة صور لتحويلها إلى PDF، أو عدة ملفات PDF لدمجها.
-- **آخر الملفات**: قائمة سريعة في الشاشة الرئيسية وقائمة «ملف» مع خيار مسحها.
-- **مكتبة PDF**: أضف ملفاتك مرة واحدة، ثم ابحث بالاسم، ورتّبها حسب الاسم أو تاريخ الإضافة، وضعها في فئات، وميّز المفضلة، وبدّل بين عرض الشبكة والقائمة. تبقى الملفات في أماكنها الأصلية — المكتبة لا تنسخ أي PDF.
-- **صور مصغّرة تُرسم عند الحاجة فقط**، وتُخفى تلقائياً عندما تكون النافذة ضيقة.
-- **دليل استخدام داخل البرنامج** (زر «دليل» أو `F1`) مع فهرس قابل للنقر.
-- تلميحات وأيقونات كبيرة، ورسائل نجاح غير مقيّدة بنافذة، وإمكانية إكمال العمل من حيث توقفت (اللغة، الحجم، الشريط الجانبي).
-
-![فتح مستند](docs/screenshots/02_document_ar.png)
+> **Compatibility:** only Windows was tested. Wine, Windows Sandbox and other compatibility
+> layers have **not** been tested or verified.
 
 ---
 
-## ما الجديد في 1.8.0
+## A simpler interface
 
-- **مثبّتات Windows الرسمية**: نسخ Inno Setup لويندوز 10/11 (`AjoubyPDF_Setup_win10.exe`، نحو 41 MB) وويندوز 7/8 (`AjoubyPDF_Setup_win7.exe`، نحو 33 MB)، مع ترقية فوق الإصدارات السابقة والحفاظ على إعدادات المستخدم.
-- **برنامج أخف بكثير**: صغر مجلد التثبيت من نحو 259 MB إلى نحو 124 MB (ويندوز 10/11) بإزالة نماذج تحليل التخطيط وملفات التطوير غير المستخدمة من PyMuPDF، ووحدات وترجمات وإضافات Qt Quick/QML/OpenGL/Network/Svg/Pdf غير المستخدمة، وNumPy الاختياري. جودة عرض PDF وOCR دون تغيير.
-- **إقلاع أسرع وأخف**: يُطبَّق تنسيق Qt مرة واحدة بدل مرتين، وتُخزَّن الأيقونات المرسومة مؤقتاً بذاكرة محدودة (256 عنصراً).
-- **تنظيف أفضل للذاكرة**: تُحرَّر نماذج التحرير وسجل التعديل ونص البحث وكلمات المرور عند إغلاق تبويب أو نافذة.
-- **لا بقايا حذف ذاتي**: لا يوجد كود أو زر أو ترجمة أو سكربت أو ملف بناء لحذف البرنامج ذاتياً أو أداة إلغاء تثبيت مخصصة؛ يبقى مثبّت Windows القياسي فقط.
-- **تحسينات سابقة محفوظة**: واجهة PDF Library بـ 19 لغة، ودعم عربي/RTL وCJK، ومدير لغات OCR بتقدّم وإلغاء، وعرض كسول للصور المصغّرة والصفحات.
+![Home screen](docs/screenshots/04_home_en.png)
 
-سجل التغييرات الكامل: [CHANGELOG.md](CHANGELOG.md)
+- **Clear home screen**: four large cards (Open, Images to PDF, Merge, User guide) instead of scattered menus.
+- **Smart toolbar**: before a document is open only “Open”, “PDF Library” and “Guide” appear. Reading tools appear when a document opens, and drawing tools get their own row.
+- **Drag and drop**: drop a PDF to open it, several images to make a PDF, or several PDFs to merge them.
+- **Recent files** on the home screen and in the File menu, with a clear action.
+- **PDF Library**: add files once, then search by name, sort by name or date added, group them into categories, mark favorites, and switch between grid and list views. Files stay where they are — the library never copies a PDF.
+- **Thumbnails drawn only when needed**, and hidden automatically when the window is narrow.
+- **Built-in user guide** (Guide button or `F1`) with a clickable table of contents.
+- Large icons and hints, non-blocking success messages, and session restore (language, geometry, sidebar).
 
----
-
-## الوظائف
-
-- **القراءة**: عرض PDF مع تكبير/تصغير، ملاءمة العرض/الصفحة، تنقل بين الصفحات، صور مصغرة، بحث في المستند مع تظليل النتائج.
-- **المكتبة**: مكتبة محلية لملفات PDF مع صور مصغّرة، بحث بالاسم، فئات، مفضلة، ترتيب وعرض شبكة/قائمة، وفتح الملف في القارئ. تُحفظ المسارات الأصلية فقط.
-- **التحرير**: تظليل نص، ملاحظات لاصقة، رسم حر، إضافة نص (**مع تشكيل صحيح للعربية واتجاه RTL عبر insert_htmlbox**)، إدراج/حذف/تدوير الصفحات، تعبئة النماذج.
-- **التوقيع**: إضافة صورة توقيع (PNG شفاف) بحجم منطقي مع الحفاظ على النسبة. هذه **صورة مدرجة داخل PDF** وليست توقيعاً رقمياً موثقاً أو مصدّقاً بشهادة.
-- **أدوات الملفات**: دمج ملفات، تقسيم (كل N صفحة أو نطاقات)، ضغط، حماية بكلمة مرور (AES-256)، إزالة الحماية.
-- **التحويل**: تصدير الصفحات كصور (PNG/JPG)، تصدير النص، **تصدير نصي مبسّط إلى Word وExcel**، تحويل صور إلى PDF. لا يضمن التحويل الحفاظ الكامل على التنسيق أو الصور أو الجداول المعقّدة.
-- **OCR**: تحويل المستند الممسوح إلى PDF قابل للبحث محلياً (يتطلب Tesseract وحزم اللغات). لا تُرسل المستندات إلى أي خدمة إنترنت.
+![Document view](docs/screenshots/05_document_en.png)
 
 ---
 
-## اللغات المدعومة
+## What's new in 1.8.1
+
+- **Optional Rust acceleration**: native `ajoubi._native` module for Arabic/Persian digit normalization, page-range parsing and search-key normalization, with automatic Python fallback when the module is missing or disabled; parity-tested against 1.8.0 behavior.
+- **Library content search**: searches text inside library PDFs through a persistent background worker with real cancellation, a bounded cache and prompt shutdown; normalized search ignores diacritics and alef variants.
+- **Library stability**: reuses list rows without stale data, handles rename/move/delete refreshes safely, and destroys closed Library dialogs and combo popup frames (fixes a memory leak).
+- **Search and tab stability**: never caches partial hits on cancellation, protects tab state during switches/re-entrant calls, and invalidates cached search results correctly.
+- **UI reliability**: windows and dialogs fit the available screen (1280×720), including fractional display scaling in the Windows 7/8 build, and unexpected background-worker termination is reported instead of swallowed.
+- **Kept from 1.8.0**: official installers, lighter bundle, faster startup and cleaner memory handling.
+
+Full history: [CHANGELOG.md](CHANGELOG.md)
+
+---
+
+## Features
+
+- **Read**: zoom, fit width/page, page navigation, thumbnails, in-document search with highlighted hits.
+- **Library**: a local PDF library with thumbnails, name search, categories, favorites, sorting, grid/list views, and opening files in the reader. Only original paths are stored.
+- **Edit**: highlight text, sticky notes, freehand drawing, add text (**correct Arabic shaping and RTL via insert_htmlbox**), insert/delete/rotate pages, fill forms.
+- **Sign**: insert a transparent PNG signature at a sensible size while keeping its aspect ratio. This is a **signature image inside the PDF**, not a verified or certificate-backed digital signature.
+- **File tools**: merge, split (every N pages or ranges), compress, password-protect (AES-256), remove protection.
+- **Convert**: pages to PNG/JPG, text export, **basic text export to Word and Excel**, images to PDF. Complex layout, images and tables are not guaranteed to be preserved.
+- **OCR**: turn scanned documents into searchable PDFs locally (requires Tesseract and its language packs). No document is uploaded to an online service.
+- **Settings**: switch the interface language at any time from **Edit → Settings…** (`Ctrl+,`). English is the default; choosing Arabic switches the whole interface to right-to-left.
+
+---
+
+## Languages
 
 | | | | |
 |---|---|---|---|
-| 🇸🇦 العربية (أساسية — RTL) | 🇬🇧 English | 🇫🇷 Français | 🇪🇸 Español |
-| 🇩🇪 Deutsch | 🇮🇹 Italiano | 🇵🇹 Português | 🇹🇷 Türkçe |
-| 🇷🇺 Русский | 🇨🇳 中文 | 🇯🇵 日本語 | 🇰🇷 한국어 |
-| 🇮🇳 हिन्दी | 🇳🇱 Nederlands | 🇵🇱 Polski | 🇸🇪 Svenska |
-| 🇬🇷 Ελληνικά | 🇮🇷 فارسی (RTL) | 🇺🇦 Українська | |
+| 🇬🇧 **English (default)** | 🇸🇦 **العربية (Arabic — RTL)** | 🇫🇷 French | 🇪🇸 Spanish |
+| 🇩🇪 German | 🇮🇹 Italian | 🇵🇹 Portuguese | 🇹🇷 Turkish |
+| 🇷🇺 Russian | 🇨🇳 Chinese | 🇯🇵 Japanese | 🇰🇷 Korean |
+| 🇮🇳 Hindi | 🇳🇱 Dutch | 🇵🇱 Polish | 🇸🇪 Swedish |
+| 🇬🇷 Greek | 🇮🇷 Persian (RTL) | 🇺🇦 Ukrainian | |
 
-الواجهة تتحول كاملة إلى الاتجاه من اليمين لليسار (RTL) عند اختيار العربية أو الفارسية، والاختيار يُحفظ تلقائياً.
+English is the default interface language. The whole UI flips to right-to-left for Arabic and Persian, and the choice is saved automatically.
 
-> دليل الاستخدام متوفر بالعربية والإنجليزية داخل البرنامج. أما بقية اللغات فتعرض الدليل بالإنجليزية.
+To switch between English and Arabic, open **Edit → Settings…** (`Ctrl+,`) and pick the language from the **Interface language** list, then click **OK**. The same choice is available in the **Language** menu for all 19 languages; it applies immediately.
 
-> نصوص «مكتبة PDF» متوفرة بالعربية والإنجليزية. اللغات الأخرى تعرض نصوص المكتبة بالإنجليزية مع بقاء واجهتها مترجمة كما هي.
-
----
-
-## مثبّتات 1.8.0
-
-يتضمن هذا الإصدار مثبّتي Windows في
-[صفحة الإصدارات](https://github.com/khadijaelqqol-cmd/AjoubyPDF/releases/tag/v1.8.0):
-
-- `AjoubyPDF_Setup_win10.exe` — ويندوز 10/11 (64-bit)، نحو **41 MB**
-- `AjoubyPDF_Setup_win7.exe` — ويندوز 7/8 (64-bit)، نحو **33 MB**
-
-شغّل المثبّت الجديد فوق الإصدار القديم للترقية: تبقى إعداداتك المحفوظة في
-`HKCU\Software\Ajouby\Ajouby PDF`. لإزالة التثبيت استخدم **الإعدادات ← التطبيقات**
-(مثبّت Windows القياسي). المثبّتات **غير موقّعة رقمياً**، لذلك قد يظهر تحذير
-SmartScreen. الخطوات وخيارات التثبيت الصامت: [دليل التثبيت](docs/INSTALL.md).
+> PDF Library text is available in Arabic and English. Other languages show the library text in English while the rest of the interface stays translated.
 
 ---
 
-## دليل الاستخدام
+## Installers for 1.8.1
 
-- داخل البرنامج: زر **دليل** في شريط الأدوات أو مفتاح **F1**.
-- نسخة نصية كاملة: [دليل الاستخدام](docs/دليل_الاستخدام.md) — ونسخة إنجليزية: [User Guide](docs/USER_GUIDE.md).
+This release includes both Windows installers on the
+[Releases page](https://github.com/khadijaelqqol-cmd/AjoubyPDF/releases/tag/v1.8.1):
 
-![دليل الاستخدام داخل البرنامج](docs/screenshots/03_guide_ar.png)
+- `AjoubyPDF_Setup_win10.exe` — Windows 10/11 (64-bit), about **41 MB**
+- `AjoubyPDF_Setup_win7.exe` — Windows 7/8 (64-bit), about **33 MB**
+
+Run the new installer over the old version to update: user settings in
+`HKCU\Software\Ajouby\Ajouby PDF` are preserved. Uninstall through **Settings → Apps**
+(the standard Windows uninstaller). The installers are **not code-signed**, so
+SmartScreen may warn you. Steps and silent-install options: [Install guide](docs/INSTALL.en.md).
+You can choose the application language during setup, or change it later from **Edit → Settings…** inside the app.
 
 ---
 
-## البناء من المصدر (للمطورين)
+## Build from source (developers)
 
-### بناء نسخة ويندوز 7/8
+### Windows 7/8 build
 
 ```bat
 scripts\build_win7.bat
 ```
 
-يستخدم السكربت `Python38\python.exe` إن وُجد، وإلا `py -3.8`. ثبّت متطلبات تلك النسخة أولاً:
+The script uses `Python38\python.exe` when present, otherwise `py -3.8`:
 
 ```bat
 Python38\python.exe -m pip install -r requirements-win7.txt
 ```
 
-### بناء ملفات EXE والمثبّتات
+### Build EXEs and installers
 
 ```bat
 scripts\build_win10.bat
@@ -156,29 +152,32 @@ scripts\build_win7.bat
 scripts\build_installers.bat
 ```
 
-- `build_win10.bat` ← `dist\AjoubyPDF_win10\AjoubyPDF.exe`
-- `build_win7.bat` ← `dist\AjoubyPDF_win7\AjoubyPDF_win7.exe`
-- `build_installers.bat` ← `dist\installers\` (يتطلب [Inno Setup 6](https://jrsoftware.org/isdl.php))
+- `build_win10.bat` → `dist\AjoubyPDF_win10\AjoubyPDF.exe`
+- `build_win7.bat` → `dist\AjoubyPDF_win7\AjoubyPDF_win7.exe`
+- `build_installers.bat` → `dist\installers\` (requires [Inno Setup 6](https://jrsoftware.org/isdl.php))
 
-لإنشاء أرشيف مصدر نظيف للرفع من موقع GitHub (بدون مجلدات البناء):
+Create a clean source archive for uploading through the GitHub website:
 
 ```bat
 python scripts\make_source_zip.py
 ```
 
-لتجهيز ملفات النشر وحسابات SHA-256 لكل ملف (بما فيها أرشيف المصدر إن وُجد):
+Prepare release assets and SHA-256 checksums for every file (including the
+source archive when present), then verify them:
 
 ```bat
 python scripts\package_release.py
 python scripts\release_security.py verify
 ```
 
-تُشغّل سكربتات البناء `scripts\prune_bundle.py` بعد PyInstaller لإزالة نماذج
-تحليل التخطيط ووحدات Qt والإضافات وNumPy غير المستخدمة من الحزمة (توفير نحو
-110 MB على ويندوز 10/11). يرفض `package_release.py` تجهيز مثبّتات لا يطابق
-`ProductVersion` فيها رقم إصدار البرنامج، حتى لا تُنشر نسخة قديمة باسم 1.8.0.
+The build scripts run `scripts\prune_bundle.py` after PyInstaller to drop
+unused layout-analysis models, Qt modules/plugins and optional NumPy from the
+bundle (about 110 MB saved on Windows 10/11). `package_release.py` refuses
+installers whose Windows `ProductVersion` does not match the application
+version, so an old build cannot be published as 1.8.1.
 
-للتوقيع الاختياري (يتطلب شهادة حقيقية؛ بدونه تبقى الملفات غير موقعة):
+Optional signing requires a real certificate; without one the files stay
+unsigned:
 
 ```bat
 set AJOUBY_SIGN_CERT=C:\secure\ajouby.pfx
@@ -187,104 +186,85 @@ python scripts\release_security.py status
 python scripts\release_security.py sign release\installers\*.exe
 ```
 
-الناتج: `dist\AjoubyPDF-1.8.0-source.zip` — انظر [release/README.md](release/README.md).
+Output: `dist\AjoubyPDF-1.8.1-source.zip` - see [release/README.md](release/README.md).
 
 ---
 
-## هيكل المشروع
+## Project layout
 
 ```
-├── main.py                     # نقطة التشغيل + اختيار اللغة الأولية
-├── requirements.txt            # متطلبات ويندوز 10/11 (PySide6)
-├── requirements-win7.txt       # متطلبات ويندوز 7/8 (PySide2 مضمّنة الإصدارات)
-├── ajoubi/
-│   ├── qt_compat.py            # طبقة توافق PySide6 / PySide2
-│   ├── theme.py                # الثيم + الأيقونات المرسومة + QSS
-│   ├── i18n.py                 # نظام اللغات (19 لغة + RTL)
-│   ├── translations_1.py       # الترجمات 1
-│   ├── translations_2.py       # الترجمات 2
-│   ├── translations_ui.py      # ترجمات الواجهة الجديدة (19 لغة)
-│   ├── guide.py                # محتوى دليل الاستخدام (HTML + Markdown)
-│   ├── pdf_ops.py              # عمليات PDF (دمج/تقسيم/ضغط/حماية/تحويل/OCR)
-│   ├── library.py              # مكتبة PDF المحلية (فهرس، فئات، مفضلة، صور مصغّرة)
-│   ├── dialogs.py              # نوافذ التقسيم والنماذج ودليل الاستخدام
-│   └── main_window.py          # النافذة الرئيسية (شاشة بداية + عرض كسول + تحرير)
-├── assets/                     # الأيقونة والشعار
-├── docs/                       # الأدلة + لقطات الشاشة
-│   ├── INSTALL.md              # دليل التثبيت (عربي)
-│   ├── INSTALL.en.md           # دليل التثبيت (إنجليزي)
-│   ├── دليل_الاستخدام.md
-│   ├── USER_GUIDE.md
-│   └── screenshots/
-├── installer/                  # سكربتات Inno Setup
-│   ├── installer_win10.iss
-│   ├── installer_win7.iss
-│   └── language_page.iss       # صفحة اختيار لغة البرنامج (19 لغة)
-├── scripts/                    # بناء EXE والمثبّتات وتجهيز الإصدار
-│   └── release_security.py     # SHA-256 + فحص التوقيع + توقيع اختياري
-├── tests/                      # اختبارات الواجهة واللغات والعمليات
-└── release/                    # ملفات النشر + SHA256SUMS.txt
+├── main.py                     # entry point + initial language logic
+├── requirements.txt            # Windows 10/11 dependencies (PySide6)
+├── requirements-win7.txt       # Windows 7/8 dependencies (pinned PySide2)
+├── ajoubi/                     # application package
+├── assets/                     # icon and logo
+├── docs/                       # guides + screenshots
+├── installer/                  # Inno Setup scripts (incl. 19-language page)
+├── scripts/                    # build, packaging and helper scripts
+├── tests/                      # UI, language and PDF operation tests
+└── release/                    # release assets + SHA256SUMS.txt
 ```
 
-> مجلدات `build/` و`dist/` و`Python38/` محلية للبناء ولا تُرفع إلى Git (انظر `.gitignore`).
+> `build/`, `dist/` and `Python38/` are local build folders and are ignored by Git.
 
 ---
 
-## الاختبارات
+## Tests
 
 ```bash
-python tests/test_ui.py                 # الواجهة الكاملة + الأدوات + اللغات
-python tests/test_ui_home.py            # الشاشة الرئيسية + الصور المصغرة + الدليل
-python tests/test_library.py            # مكتبة PDF: التخزين والبحث والفئات والصور
-python tests/test_lazy.py               # العرض الكسول والذاكرة
-python tests/test_word_excel.py         # عمليات الملفات والتحويل
-python tests/test_tabs_undo.py          # التبويبات والتراجع/الإعادة
-python tests/test_tabs_state.py         # استعادة البحث والحفظ ودورة الصفحات وميزانية الذاكرة
-python tests/test_ocr.py                # اكتشاف OCR وغياب الحزم والفشل الآمن
-python tests/test_release_security.py   # SHA-256 وعدم ادعاء التوقيع
-python tests/test_version_consistency.py # تطابق رقم الإصدار والوثائق
-python tests/test_language.py           # منطق لغة المثبّت واللغة المحفوظة
-python tests/test_installer_languages.py # تطابق لغات المثبّت مع لغات البرنامج
+python tests/test_ui.py
+python tests/test_ui_home.py
+python tests/test_settings_language.py
+python tests/test_library.py
+python tests/test_lazy.py
+python tests/test_word_excel.py
+python tests/test_tabs_undo.py
+python tests/test_tabs_state.py
+python tests/test_ocr.py
+python tests/test_release_security.py
+python tests/test_version_consistency.py
+python tests/test_language.py
+python tests/test_installer_languages.py
 ```
 
 ---
 
-## 🐞 الإبلاغ عن خطأ
+## 🐞 Report a bug
 
-افتح تذكرة في <https://github.com/khadijaelqqol-cmd/AjoubyPDF/issues> وضمّن:
+Open an issue at <https://github.com/khadijaelqqol-cmd/AjoubyPDF/issues> and include:
 
-- **نظام التشغيل** — مثل Windows 11 23H2، إصدار 64-bit.
-- **إصدار Python** — نفّذ `python --version`.
-- **خطوات إعادة إنتاج المشكلة** — ما فعلته، وما توقّعته، وما حدث فعلاً.
-- **سجل الخطأ** — أرفق `%LOCALAPPDATA%\AjoubyPDF\ajouby.log` (أو الأسطر ذات الصلة)
-  بعد إزالة البيانات الشخصية مثل مسارات الملفات والأسماء ومحتوى المستندات.
+- **Windows version** — for example Windows 11 23H2, 64-bit.
+- **Python version** — run `python --version`.
+- **Steps to reproduce** — what you did, what you expected, and what actually happened.
+- **Error log** — attach `%LOCALAPPDATA%\AjoubyPDF\ajouby.log` (or the relevant lines)
+  after removing personal data such as file paths, names and document content.
 
-الصور التوضيحية تساعد. أزل محتوى PDF وأي معلومات شخصية قبل النشر.
-
----
-
-## ملاحظات مهمة
-
-- **مضاد الفيروسات**: التطبيق غير موقّع رقمياً، وقد تتعرف نسخ PyInstaller المستقبلية عليه خطأً. لا تضف مجلداً للاستثناءات إلا إذا كنت تثق بالبناء.
-- **OCR** يحتاج تثبيت [Tesseract](https://github.com/UB-Mannheim/tesseract/wiki) محلياً مع حزم `ara` و`fra` و`eng` (ملفات `traineddata`)، وإضافته إلى `PATH` أو ضبط مساره. يعمل دون إنترنت ولا يرسل المستندات لأي خدمة خارجية.
-- **التوقيع الرقمي**: الملفات المنشورة في 1.8.0 **غير موقّعة** رقمياً (لا توجد شهادة). سكربت `release_security.py` يجهّز التوقيع فقط عند وجود شهادة حقيقية، ولا يوصف أي ملف بأنه موقّع دونها.
-- **الخط العربي**: يستخدم البرنامج خطوط ويندوز الافتراضية (Segoe UI أو Tahoma). تأكد من تثبيتها إذا ظهرت مربعات بدل الحروف.
-- ملفات PDF المحمية بكلمة مرور تُطلب مرة واحدة عند الفتح، وتُحفظ بنفس الحماية.
-- **الذاكرة**: عرض كسول للصفحات والصور المصغّرة، وحد للتكبير 12 مليون بكسل. نسخة 1.8.0 لويندوز 10/11 تستهلك نحو 135 MB عند الخمول؛ وفتح ملف نصي من 200 صفحة أضاف نحو 33 MB وحُرّرت عند الإغلاق. حجم مجلد التثبيت نحو 124 MB (بدلاً من نحو 259 MB في 1.7.1).
+Screenshots help. Remove PDF content and any personal information before posting.
 
 ---
 
-## روابط
+## Notes
 
-- [دليل التثبيت (عربي)](docs/INSTALL.md)
+- **Antivirus**: the app is not code-signed, and future PyInstaller builds may be flagged. Only add a folder to your exclusions if you trust the build.
+- **OCR** requires [Tesseract](https://github.com/UB-Mannheim/tesseract/wiki) plus the `ara`, `fra` and `eng` traineddata packs, installed locally and available on `PATH` (or configured explicitly). It runs offline and never uploads documents.
+- **Code signing**: no signed binaries are published for 1.8.1. `release_security.py` only signs when a real certificate is supplied and never labels an unsigned file as signed.
+- Password-protected PDFs ask for the password once and are saved with the same protection.
+- **Memory**: lazy page and thumbnail rendering, with a 12-megapixel zoom cap. The Windows 10/11 build uses about 135 MB working set at idle; opening a 200-page text PDF added about 33 MB and released it on close. The installed folder is about 124 MB (down from about 259 MB in 1.7.1).
+
+---
+
+## Links
+
 - [Install guide (English)](docs/INSTALL.en.md)
-- [دليل الاستخدام (عربي)](docs/دليل_الاستخدام.md)
+- [دليل التثبيت (عربي)](docs/INSTALL.md)
 - [User guide (English)](docs/USER_GUIDE.md)
-- [سجل التغييرات](CHANGELOG.md)
-- [أحدث إصدار](https://github.com/khadijaelqqol-cmd/AjoubyPDF/releases/latest)
-- [كل الإصدارات](https://github.com/khadijaelqqol-cmd/AjoubyPDF/releases)
-- [الإبلاغ عن الأخطاء](https://github.com/khadijaelqqol-cmd/AjoubyPDF/issues)
+- [دليل الاستخدام (عربي)](docs/دليل_الاستخدام.md)
+- [Arabic README / النسخة العربية](README_AR.md)
+- [Changelog](CHANGELOG.md)
+- [Latest release](https://github.com/khadijaelqqol-cmd/AjoubyPDF/releases/latest)
+- [All releases](https://github.com/khadijaelqqol-cmd/AjoubyPDF/releases)
+- [Issues](https://github.com/khadijaelqqol-cmd/AjoubyPDF/issues)
 
 ---
 
-صُنع بـ ❤️ لمستخدمي PDF العرب — **اجوبي PDF** 1.8.0
+Made with ❤️ — **Ajouby PDF** 1.8.1

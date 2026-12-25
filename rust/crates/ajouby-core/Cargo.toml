@@ -1,0 +1,14 @@
+[package]
+name = "ajouby-core"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+publish = false
+
+[dependencies]
+# Unicode 16.0.0 tables (same version as Python 3.14's unicodedata, which is
+# what the bundled Windows builds use). The PyO3 binding verifies the running
+# interpreter's unicodedata.unidata_version before using `search_key` and
+# otherwise returns None so the Python fallback runs unchanged.
+caseless = "=0.2.2"
+unicode-normalization = "=0.1.24"

@@ -39,7 +39,7 @@ ar = ar.replace(
     "أو زر «دليل» في شريط الأدوات.", 1)
 ar = ar.replace("*اجوبي PDF — دليل الاستخدام*",
                 "*اجوبي PDF — دليل الاستخدام*\n\n"
-                "[العودة إلى README](../README.md)", 1)
+                "[العودة إلى README](../README_AR.md)", 1)
 
 en = guide.markdown("en")
 en = en.replace(

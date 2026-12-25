@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
-"""نوافذ حوار مساعدة: التقسيم، تعبئة النماذج، ودليل الاستخدام"""
+"""نوافذ حوار مساعدة: التقسيم، تعبئة النماذج، الإعدادات، ودليل الاستخدام"""
 
 import os
 
 from .qt_compat import (
     Qt, QDialog, QVBoxLayout, QHBoxLayout, QRadioButton, QSpinBox, QLineEdit,
     QLabel, QDialogButtonBox, QTableWidget, QTableWidgetItem, QHeaderView,
-    QButtonGroup, QTextBrowser, QPixmap,
+    QButtonGroup, QTextBrowser, QPixmap, QComboBox, fit_window_to_screen,
 )
 
 from . import i18n
@@ -71,6 +71,10 @@ class SplitDialog(QDialog):
         self.spin.valueChanged.connect(self.retranslate_spin)
         self._sync_mode()
 
+    def showEvent(self, ev):
+        super().showEvent(ev)
+        fit_window_to_screen(self)
+
     def _sync_mode(self, *_args):
         every = self.radio_every.isChecked()
         self.spin.setEnabled(every)
@@ -133,6 +137,10 @@ class FormsDialog(QDialog):
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
 
+    def showEvent(self, ev):
+        super().showEvent(ev)
+        fit_window_to_screen(self)
+
     def apply_values(self, doc):
         """يكتب القيم إلى المستند - يرجع عدد الحقول المعدلة"""
         changed = 0
@@ -146,6 +154,58 @@ class FormsDialog(QDialog):
             except Exception:
                 pass
         return changed
+
+
+class SettingsDialog(QDialog):
+    """إعدادات البرنامج: لغة الواجهة (الإنجليزية افتراضية، والعربية RTL)."""
+
+    def __init__(self, current_language=None, parent=None):
+        super().__init__(parent)
+        self.setObjectName("settingsDialog")
+        self.setWindowTitle(i18n.tr("settings"))
+        self.setMinimumWidth(440)
+
+        root = QVBoxLayout(self)
+        root.setContentsMargins(20, 18, 20, 16)
+        root.setSpacing(10)
+
+        title = QLabel(i18n.tr("settings_language"))
+        title.setStyleSheet("font-size:11pt; font-weight:600;")
+        root.addWidget(title)
+
+        self.lang_combo = QComboBox(self)
+        for code in i18n.available_languages():
+            name, _rtl = i18n.LANGUAGES[code]
+            self.lang_combo.addItem(name, code)
+        current = current_language or i18n.get_language()
+        index = self.lang_combo.findData(current)
+        if index >= 0:
+            self.lang_combo.setCurrentIndex(index)
+        root.addWidget(self.lang_combo)
+
+        hint = QLabel(i18n.tr("settings_language_hint"))
+        hint.setWordWrap(True)
+        hint.setStyleSheet("color:#667485;")
+        root.addWidget(hint)
+        root.addStretch(1)
+
+        buttons = QDialogButtonBox(
+            QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        for role, key in ((QDialogButtonBox.Ok, "ok"),
+                          (QDialogButtonBox.Cancel, "cancel")):
+            button = buttons.button(role)
+            if button is not None:
+                button.setText(i18n.tr(key))
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+        root.addWidget(buttons)
+
+    def selected_language(self):
+        return self.lang_combo.currentData()
+
+    def showEvent(self, ev):
+        super().showEvent(ev)
+        fit_window_to_screen(self)
 
 
 class GuideDialog(QDialog):
@@ -201,3 +261,7 @@ class GuideDialog(QDialog):
             close_btn.setText(i18n.tr("close"))
         buttons.rejected.connect(self.reject)
         root.addWidget(buttons)
+
+    def showEvent(self, ev):
+        super().showEvent(ev)
+        fit_window_to_screen(self)

@@ -30,7 +30,7 @@ def _installer_language(base_dir):
 
 
 def initial_language(settings, base_dir=None):
-    """لغة البداية: اختيار المثبّت، ثم المحفوظ في البرنامج، ثم العربية.
+    """لغة البداية: اختيار المثبّت، ثم المحفوظ في البرنامج، ثم الإنجليزية (الافتراضية).
 
     يكتب المثبّت رمز اللغة في ``language.txt`` بجانب البرنامج. يُطبَّق
     الاختيار عند أول تشغيل، أو عند تثبيت/ترقية يختار فيها المثبّت لغة
@@ -46,8 +46,8 @@ def initial_language(settings, base_dir=None):
             return code
 
     if settings.contains("language"):
-        return settings.value("language", "ar")
-    return "ar"
+        return settings.value("language", i18n.DEFAULT_LANGUAGE)
+    return i18n.DEFAULT_LANGUAGE
 
 
 def _selftest_out(argv):
@@ -121,6 +121,12 @@ def _run_selftest(out_path):
                    ([{"path": text_pdf}], "needle 12345"))
         result["search"] = bool(hits)
 
+        # Phase 4 persistent content-search worker (spawned, cached, shutdown)
+        service_hits = proc_tasks.search_content(
+            [{"path": text_pdf}], "needle 12345")
+        result["content_service"] = bool(service_hits)
+        proc_tasks.shutdown_content_service()
+
         zip_out = os.path.join(work, "compressed.pdf")
         run(proc_tasks.compress_worker, (text_pdf, zip_out, None))
         result["compress"] = os.path.exists(zip_out) and os.path.getsize(zip_out) > 0
@@ -146,7 +152,8 @@ def _run_selftest(out_path):
                 "Missing Tesseract" in message and missing_requested
                 and all(code in message for code in missing_requested))
         result["ok"] = bool(
-            result.get("search") and result.get("compress")
+            result.get("search") and result.get("content_service")
+            and result.get("compress")
             and (result.get("ocr_text_54321") or result.get("missing_message_ok")))
     except Exception:
         result["error"] = traceback.format_exc()
@@ -195,9 +202,9 @@ def main():
     lang = initial_language(settings)
     i18n.set_language(lang)
 
-    # اتجاه الواجهة: من اليمين لليسار للعربية والفارسية
-    if i18n.is_rtl(lang):
-        app.setLayoutDirection(Qt.RightToLeft)
+    # اتجاه الواجهة: من اليمين لليسار للعربية والفارسية، وإلا فمن اليسار لليمين
+    app.setLayoutDirection(
+        Qt.RightToLeft if i18n.is_rtl(lang) else Qt.LeftToRight)
 
     window = MainWindow()
     window.show()

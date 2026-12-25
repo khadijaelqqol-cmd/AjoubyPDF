@@ -12,6 +12,7 @@ import os
 import shutil
 import time
 from contextlib import contextmanager
+from functools import lru_cache
 from html import escape as html_escape
 
 from .fitz_lazy import fitz
@@ -24,7 +25,7 @@ from .qt_compat import (
     QFileDialog, QMessageBox, QInputDialog, QSpinBox, QLineEdit, QToolButton,
     QSizePolicy, QSplitter, QDialog, dialog_exec, QFrame, QMenu, QTabBar,
     QHBoxLayout, QProgressDialog,
-    app_png_path,
+    app_png_path, fit_window_to_screen,
 )
 
 from . import editing, i18n, pdf_ops, proc_tasks
@@ -56,6 +57,104 @@ TOOL_KEYS = {
     "sign": "tool_signature",
 }
 TOOL_MODES = tuple(TOOL_KEYS.keys())
+
+# Search normalization is shared with the library/content search (native
+# implementation when available, identical Python fallback otherwise).  The
+# small LRU avoids re-normalizing the same extracted words on every page.
+@lru_cache(maxsize=16384)
+def _norm_search_key(text):
+    return proc_tasks._search_key(text)
+
+
+@lru_cache(maxsize=4096)
+def _norm_char(ch):
+    """Normalize one extracted character with the shared search rules."""
+    return proc_tasks._search_key(ch)
+
+
+def _normalized_page_hits(page, query_key):
+    """Return highlight rects for a normalized query on one page.
+
+    Uses ``rawdict`` character boxes rather than whitespace-split ``words``:
+    Arabic diacritics/tatweel can make MuPDF split one word into several
+    pieces, which would otherwise break normalized Arabic phrase matching.
+    Characters are normalized individually (same rules as ``_search_key``),
+    concatenated in reading order without inventing spaces, and each match's
+    normalized character boxes are unioned into one highlight rectangle.
+    """
+    if not query_key:
+        return []
+    try:
+        flags = fitz.TEXTFLAGS_RAWDICT & ~fitz.TEXT_PRESERVE_IMAGES
+        data = page.get_text("rawdict", flags=flags)
+    except Exception:
+        try:
+            data = page.get_text("rawdict")
+        except Exception:
+            return []
+    hits = []
+    qlen = len(query_key)
+    for block in data.get("blocks", []):
+        for line in block.get("lines", []):
+            chars = []
+            boxes = []
+            last_space = True
+            for span in line.get("spans", []):
+                for ch in span.get("chars", []):
+                    value = ch.get("c")
+                    if not value:
+                        continue
+                    if value.isspace():
+                        if not last_space:
+                            chars.append(" ")
+                            boxes.append(None)
+                            last_space = True
+                        continue
+                    normalized = _norm_char(value)
+                    if not normalized:
+                        continue
+                    bbox = ch.get("bbox")
+                    for norm_ch in normalized:
+                        chars.append(norm_ch)
+                        boxes.append(bbox)
+                    last_space = False
+            while chars and chars[-1] == " ":
+                chars.pop()
+                boxes.pop()
+            if not chars:
+                continue
+            text = "".join(chars)
+            search_from = 0
+            while True:
+                found = text.find(query_key, search_from)
+                if found < 0:
+                    break
+                end = found + qlen
+                x0 = y0 = float("inf")
+                x1 = y1 = float("-inf")
+                matched = False
+                for pos in range(found, end):
+                    bbox = boxes[pos]
+                    if bbox is None:
+                        continue
+                    matched = True
+                    if bbox[0] < x0:
+                        x0 = bbox[0]
+                    if bbox[1] < y0:
+                        y0 = bbox[1]
+                    if bbox[2] > x1:
+                        x1 = bbox[2]
+                    if bbox[3] > y1:
+                        y1 = bbox[3]
+                if matched:
+                    hits.append(fitz.Rect(x0, y0, x1, y1))
+                search_from = max(end, found + 1)
+    return hits
+
+
+# Pre-computed alignments/sizes avoid re-creating Qt enums/objects per row.
+_GRID_ALIGN = Qt.AlignHCenter | Qt.AlignTop
+_LIST_ALIGN = Qt.AlignVCenter | Qt.AlignLeading
 
 
 def _clamp(value, low, high):
@@ -467,6 +566,7 @@ class _TabState:
         self.password = password
         self.search_hits = {}
         self.search_text = ""
+        self.search_normalized = False
         self.page_sizes = []
         self.page = 0
         self.undo = []
@@ -483,6 +583,7 @@ class _TabState:
         self.password = password
         self.search_hits = {}
         self.search_text = ""
+        self.search_normalized = False
         self.page_sizes = []
         self.page = 0
         self.undo = []
@@ -601,6 +702,9 @@ class MainWindow(QMainWindow):
         st.search_hits = dict(self.search_hits)
         if hasattr(self, "find_edit"):
             st.search_text = self.find_edit.text()
+        if hasattr(self, "act_normalized_search"):
+            st.search_normalized = bool(
+                self.act_normalized_search.isChecked())
         st.page_sizes = list(self._page_sizes)
         st.page = self.current_page()
 
@@ -663,6 +767,11 @@ class MainWindow(QMainWindow):
                 self.find_edit.blockSignals(True)
                 self.find_edit.setText(st.search_text)
                 self.find_edit.blockSignals(False)
+            if hasattr(self, "act_normalized_search"):
+                self.act_normalized_search.blockSignals(True)
+                self.act_normalized_search.setChecked(
+                    bool(st.search_normalized))
+                self.act_normalized_search.blockSignals(False)
             self._update_title()
             self._update_page_label()
             self._update_zoom_label()
@@ -875,6 +984,17 @@ class MainWindow(QMainWindow):
         self.find_edit.returnPressed.connect(self.do_search)
         self._find_action = toolbar.addWidget(self.find_edit)
 
+        self.act_normalized_search = QAction(
+            i18n.tr("search_normalized"), self)
+        self.act_normalized_search.setCheckable(True)
+        self.act_normalized_search.setToolTip(
+            i18n.tr("search_normalized_hint"))
+        self.act_normalized_search.setData("doc")
+        self.act_normalized_search.toggled.connect(
+            self._on_search_mode_toggled)
+        self._find_norm_action = toolbar.addAction(
+            self.act_normalized_search)
+
         separator()
         self.act_sidebar = QAction(theme_icon("sidebar", 26), "", self)
         self.act_sidebar.setProperty("icon_name", "sidebar")
@@ -892,7 +1012,7 @@ class MainWindow(QMainWindow):
         self._main_doc_actions = [
             self.act_save, self.act_zoom_in, self.act_zoom_out,
             self.act_fit_width, self.act_fit_page, self.act_prev,
-            self.act_next, self.act_sidebar,
+            self.act_next, self.act_sidebar, self.act_normalized_search,
         ]
 
         # ---------- شريط أدوات الرسم (يظهر عند فتح ملف) ----------
@@ -1082,6 +1202,10 @@ class MainWindow(QMainWindow):
         m_edit.addSeparator()
         self._menu_action(m_edit, "forms", self.fill_forms, "text",
                           needs_doc=True)
+        m_edit.addSeparator()
+        self.act_settings = self._menu_action(
+            m_edit, "settings_menu", self.show_settings, "sliders",
+            QKeySequence("Ctrl+,"))
 
         # --- أدوات ---
         m_tools = bar.addMenu(i18n.tr("tools_menu"))
@@ -1236,6 +1360,9 @@ class MainWindow(QMainWindow):
         self.act_sidebar.setToolTip(i18n.tr("sidebar_toggle"))
         self.find_edit.setPlaceholderText(i18n.tr("find"))
         self.find_edit.setToolTip(i18n.tr("find"))
+        self.act_normalized_search.setText(i18n.tr("search_normalized"))
+        self.act_normalized_search.setToolTip(
+            i18n.tr("search_normalized_hint"))
         sign_act = getattr(self, "tool_actions", {}).get("sign")
         if sign_act is not None:
             sign_act.setToolTip(i18n.tr("signature_hint"))
@@ -1303,7 +1430,8 @@ class MainWindow(QMainWindow):
                 act.setEnabled(has_doc)
             elif req == "file":
                 act.setEnabled(has_file)
-        for attr in ("page_spin", "find_edit", "act_sidebar", "act_focus_find"):
+        for attr in ("page_spin", "find_edit", "act_sidebar",
+                     "act_focus_find", "act_normalized_search"):
             widget = getattr(self, attr, None)
             if widget is not None:
                 widget.setEnabled(has_doc)
@@ -1410,6 +1538,9 @@ class MainWindow(QMainWindow):
                 pass
             timer.stop()
             timer.deleteLater()
+            # إغلاق الحوار برمجياً يجب ألا يبدو كإلغاء من المستخدم
+            # (QProgressDialog.close() يبث canceled فيُسكت رسالة خطأ العامل).
+            dlg.blockSignals(True)
             dlg.close()
             dlg.deleteLater()
             self._task_proc = None
@@ -1599,6 +1730,10 @@ class MainWindow(QMainWindow):
         self._rebuild_thumb_items()
         if hasattr(self, "find_edit"):
             self.find_edit.clear()
+        if hasattr(self, "act_normalized_search"):
+            self.act_normalized_search.blockSignals(True)
+            self.act_normalized_search.setChecked(False)
+            self.act_normalized_search.blockSignals(False)
         self._update_title()
         self._show_document(True)
         self.page_spin.setRange(1, max(1, self.page_count()))
@@ -1618,6 +1753,7 @@ class MainWindow(QMainWindow):
         st.zoom_mode = self.zoom_mode
         st.search_hits = {}
         st.search_text = ""
+        st.search_normalized = False
         st.page_sizes = list(self._page_sizes)
         st.page = 0
         st.undo = []
@@ -2026,6 +2162,7 @@ class MainWindow(QMainWindow):
             st.doc = None
         st.search_hits.clear()
         st.search_text = ""
+        st.search_normalized = False
         st.page_sizes = []
         st.undo.clear()
         st.redo.clear()
@@ -2168,6 +2305,17 @@ class MainWindow(QMainWindow):
         img = QImage(samples, pix.width, pix.height, pix.stride, fmt)
         return img.copy()  # نسخ حتى لا يُحتفظ بذاكرة MuPDF
 
+    def _pix_to_qpixmap(self, pix):
+        """تحويل مباشر إلى QPixmap بنسخة واحدة (يتجنب نسخة QImage وسيطة).
+
+        يبقى ``samples`` حياً حتى يكتمل ``QPixmap.fromImage`` الذي ينسخ
+        البكسل إلى ذاكرة Qt؛ لذلك لا يلزم ``img.copy()`` إضافي.
+        """
+        fmt = QImage.Format_RGBA8888 if pix.alpha else QImage.Format_RGB888
+        samples = pix.samples
+        img = QImage(samples, pix.width, pix.height, pix.stride, fmt)
+        return QPixmap.fromImage(img)
+
     def render_page(self, i):
         if not self.doc or i >= self.page_count() or i >= len(self.page_labels):
             return
@@ -2186,7 +2334,7 @@ class MainWindow(QMainWindow):
                                  (rect.width * rect.height)) ** 0.5
                 pix = page.get_pixmap(matrix=fitz.Matrix(scale, scale),
                                       alpha=False)
-            pm = QPixmap.fromImage(self._pix_to_qimage(pix))
+            pm = self._pix_to_qpixmap(pix)
             del pix
             if pm.isNull() or pm.width() < 2:
                 return
@@ -2240,44 +2388,52 @@ class MainWindow(QMainWindow):
     # الصور المصغرة (تُرسم عند الحاجة فقط)
     # ------------------------------------------------------------------
     def _rebuild_thumb_items(self):
-        self.thumb_list.blockSignals(True)
-        count = self.page_count() if self.doc else 0
-        if self.thumb_list.count() == count:
-            # نفس العدد: حدّث العناصر بدل حذفها وإعادة إنشائها (أسرع للتنقل)
-            for i in list(self._thumb_loaded):
-                item = self.thumb_list.item(i)
-                if item is not None:
-                    item.setIcon(QIcon())
-            for i in range(count):
-                item = self.thumb_list.item(i)
-                if item is not None:
-                    item.setToolTip(str(i + 1))
-                    item.setData(Qt.UserRole, i)
-        else:
-            self.thumb_list.clear()
-            if self.doc:
-                self._thumb_item_h = int(THUMB_WIDTH * 1.32) + 18
+        thumb_list = self.thumb_list
+        thumb_list.blockSignals(True)
+        thumb_list.setUpdatesEnabled(False)
+        try:
+            count = self.page_count() if self.doc is not None else 0
+            if thumb_list.count() == count:
+                # نفس العدد: حدّث العناصر بدل حذفها وإعادة إنشائها (أسرع للتنقل)
+                for i in list(self._thumb_loaded):
+                    item = thumb_list.item(i)
+                    if item is not None:
+                        item.setIcon(QIcon())
                 for i in range(count):
-                    item = QListWidgetItem()
-                    item.setSizeHint(QSize(THUMB_WIDTH + 12, self._thumb_item_h))
-                    item.setTextAlignment(Qt.AlignCenter)
-                    item.setToolTip(str(i + 1))
-                    item.setData(Qt.UserRole, i)
-                    self.thumb_list.addItem(item)
-        self._thumb_cache = {}
-        self._thumb_loaded = set()
-        self.thumb_list.blockSignals(False)
+                    item = thumb_list.item(i)
+                    if item is not None:
+                        item.setToolTip(str(i + 1))
+                        item.setData(Qt.UserRole, i)
+            else:
+                thumb_list.clear()
+                if self.doc is not None:
+                    self._thumb_item_h = int(THUMB_WIDTH * 1.32) + 18
+                    size = QSize(THUMB_WIDTH + 12, self._thumb_item_h)
+                    for i in range(count):
+                        item = QListWidgetItem()
+                        item.setSizeHint(size)
+                        item.setTextAlignment(Qt.AlignCenter)
+                        item.setToolTip(str(i + 1))
+                        item.setData(Qt.UserRole, i)
+                        thumb_list.addItem(item)
+            self._thumb_cache = {}
+            self._thumb_loaded = set()
+        finally:
+            thumb_list.setUpdatesEnabled(True)
+            thumb_list.blockSignals(False)
         self._update_thumbs_visible()
 
     def _thumb_pixmap(self, index):
         cached = self._thumb_cache.get(index)
         if cached is not None:
             return cached
+        if self.doc is None:
+            return QPixmap()
         with pdf_ops.FITZ_LOCK:
             page = self.doc[index]
             z = THUMB_WIDTH / max(1.0, page.rect.width)
             pix = page.get_pixmap(matrix=fitz.Matrix(z, z), alpha=False)
-        pm = QPixmap.fromImage(self._pix_to_qimage(pix))
+        pm = self._pix_to_qpixmap(pix)
         del pix
 
         # شارة رقم الصفحة
@@ -2311,7 +2467,7 @@ class MainWindow(QMainWindow):
         return ic
 
     def _update_thumbs_visible(self):
-        if not self.doc or self.thumb_list.count() == 0:
+        if self.doc is None or self.thumb_list.count() == 0:
             return
         sb = self.thumb_list.verticalScrollBar()
         row_h = max(1, self._thumb_item_h)
@@ -2423,12 +2579,20 @@ class MainWindow(QMainWindow):
                       MIN_ZOOM, MAX_ZOOM)
 
     def _apply_fit(self):
-        if not self.doc:
+        if self.doc is None:
             return
         if self.zoom_mode == "fit_page":
-            self.zoom = self._compute_fit_page()
+            new_zoom = self._compute_fit_page()
         else:
-            self.zoom = self._compute_fit_width()
+            new_zoom = self._compute_fit_width()
+        if (abs(new_zoom - self.zoom) < 1e-9 and
+                len(self.page_labels) == self.page_count()):
+            # Layout settled without changing the fit: no need to resize or
+            # re-render every page; just make sure visible pages are drawn.
+            self.update_visible_pages()
+            self._update_zoom_label()
+            return
+        self.zoom = new_zoom
         self.render_all()
         self._update_zoom_label()
 
@@ -2760,14 +2924,41 @@ class MainWindow(QMainWindow):
     def _request_search_cancel(self):
         self._search_cancel = True
 
+    def _on_search_mode_toggled(self, checked):
+        if getattr(self, "_switching_tab", False):
+            return
+        if self._searching:
+            # A search is running with the previous mode; keep the action in
+            # sync with the mode that actually produced the pending results.
+            old = False
+            if 0 <= self._active_tab < len(self._tab_states):
+                old = bool(self._tab_states[self._active_tab].search_normalized)
+            self.act_normalized_search.blockSignals(True)
+            self.act_normalized_search.setChecked(old)
+            self.act_normalized_search.blockSignals(False)
+            return
+        if 0 <= self._active_tab < len(self._tab_states):
+            st = self._tab_states[self._active_tab]
+            st.search_hits = {}
+            st.search_text = ""
+            st.search_normalized = bool(checked)
+        self.search_hits = {}
+        if self.doc is not None and self.find_edit.text().strip():
+            self.do_search()
+        else:
+            self.render_all()
+
     def do_search(self):
-        if not self.doc:
+        if self.doc is None or self._searching:
             return
         text = self.find_edit.text().strip()
+        normalized = bool(self.act_normalized_search.isChecked())
         st = (self._tab_states[self._active_tab]
               if 0 <= self._active_tab < len(self._tab_states) else None)
-        if text and st is not None and st.search_text == text and st.search_hits:
-            # نفس النص والنتائج صالحة: لا تُعِد مسح الصفحات.
+        if (text and st is not None and st.search_text == text and
+                bool(st.search_normalized) == normalized and st.search_hits):
+            # نفس النص والوضع والنتائج صالحة: لا تُعِد مسح الصفحات.
+            self._search_cancel = False
             self.search_hits = dict(st.search_hits)
             total = sum(len(v) for v in self.search_hits.values())
             self.goto_page(min(self.search_hits))
@@ -2778,14 +2969,22 @@ class MainWindow(QMainWindow):
         self.search_hits = {}
         if st is not None:
             st.search_text = text
+            st.search_normalized = normalized
             st.search_hits = {}
         if not text:
             self.render_all()
             return
-        if self._searching:
+        query_key = _norm_search_key(text) if normalized else ""
+        if normalized and not query_key:
+            self.status.showMessage(i18n.tr("find_none"), 4000)
+            self.render_all()
             return
         self._searching = True
         self._search_cancel = False
+        search_doc = self.doc
+        search_tab = self._active_tab
+        if hasattr(self, "act_normalized_search"):
+            self.act_normalized_search.setEnabled(False)
         count = self.page_count()
         total = 0
         progress = None
@@ -2803,13 +3002,19 @@ class MainWindow(QMainWindow):
         self.status.showMessage(i18n.tr("searching"))
         QApplication.setOverrideCursor(Qt.WaitCursor)
         last_pump = time.monotonic()
+        aborted = False
         try:
             for i in range(count):
-                if self._search_cancel or self.doc is None:
+                if self._search_cancel or self.doc is not search_doc:
+                    aborted = True
                     break
                 try:
                     with pdf_ops.FITZ_LOCK:
-                        hits = self.doc[i].search_for(text)
+                        page = search_doc[i]
+                        if normalized:
+                            hits = _normalized_page_hits(page, query_key)
+                        else:
+                            hits = page.search_for(text)
                 except Exception:
                     hits = []
                 if hits:
@@ -2827,11 +3032,23 @@ class MainWindow(QMainWindow):
             self._searching = False
             QApplication.restoreOverrideCursor()
             if progress is not None:
+                try:
+                    progress.canceled.disconnect(self._request_search_cancel)
+                except Exception:
+                    pass
                 progress.close()
                 progress.deleteLater()
             self.find_edit.setEnabled(True)
+            if hasattr(self, "act_normalized_search"):
+                self.act_normalized_search.setEnabled(self.doc is not None)
 
-        if self._search_cancel:
+        cancelled = bool(self._search_cancel or aborted)
+        doc_changed = self.doc is not search_doc
+        tab_changed = self._active_tab != search_tab
+        if doc_changed or tab_changed:
+            # Partial hits belong to a document/tab that is no longer active.
+            self.search_hits = {}
+        if cancelled:
             self.status.showMessage(i18n.tr("search_cancelled"), 4000)
         elif self.search_hits:
             self.goto_page(min(self.search_hits))
@@ -2839,9 +3056,15 @@ class MainWindow(QMainWindow):
                 i18n.tr("search_results").format(total), 5000)
         else:
             self.status.showMessage(i18n.tr("find_none"), 4000)
-        if 0 <= self._active_tab < len(self._tab_states):
-            self._tab_states[self._active_tab].search_hits = dict(
-                self.search_hits)
+        if st is not None:
+            if cancelled or doc_changed or tab_changed:
+                # Never cache partial results from a cancelled/aborted scan.
+                st.search_text = ""
+                st.search_normalized = False
+                st.search_hits = {}
+            else:
+                st.search_hits = dict(self.search_hits)
+        self._search_cancel = False
         self.render_all()
 
     # ------------------------------------------------------------------
@@ -3339,7 +3562,21 @@ class MainWindow(QMainWindow):
             if btn is not None:
                 btn.setIcon(theme_icon(name, 26))
 
+    def show_settings(self):
+        """فتح إعدادات البرنامج وتطبيق اللغة المختارة فوراً."""
+        from .dialogs import SettingsDialog
+        dlg = SettingsDialog(i18n.get_language(), self)
+        try:
+            if dialog_exec(dlg) == QDialog.Accepted:
+                code = dlg.selected_language()
+                if code and code != i18n.get_language():
+                    self.change_language(code)
+        finally:
+            dlg.deleteLater()
+
     def change_language(self, code):
+        if code not in i18n.LANGUAGES:
+            return
         i18n.set_language(code)
         self.settings.setValue("language", code)
         app = QApplication.instance()
@@ -3358,8 +3595,12 @@ class MainWindow(QMainWindow):
         """فتح مكتبة PDF؛ يُفتح الملف المختار في القارئ بعد إغلاق المكتبة"""
         from .library import LibraryDialog
         dlg = LibraryDialog(self.library, self)
-        dialog_exec(dlg)
-        path = dlg.pending_open
+        path = None
+        try:
+            dialog_exec(dlg)
+            path = dlg.pending_open
+        finally:
+            dlg.deleteLater()
         if path:
             self.load_file(path)
 
@@ -3438,6 +3679,7 @@ class MainWindow(QMainWindow):
         super().showEvent(ev)
         if self._first_show:
             self._first_show = False
+            fit_window_to_screen(self)
             self.home.set_compact(self.height() < 660)
             self.home.reflow(self.scroll.viewport().width())
             self._schedule_refit()
@@ -3453,6 +3695,7 @@ class MainWindow(QMainWindow):
         self.settings.setValue("geometry", self.saveGeometry())
         self.settings.setValue("sidebar_visible", self._sidebar_user_visible)
         self._search_cancel = True
+        self.doc = None
         if self._task_proc is not None:
             # إلغاء تعاوني ثم انتظار محدود، وليس انتظاراً بلا نهاية.
             if self._task_cancel is not None:
@@ -3482,7 +3725,11 @@ class MainWindow(QMainWindow):
         self._edit_models = {}
         self.edit_command_stack.clear()
         if hasattr(self, "thumb_list"):
+            self.thumb_list.verticalScrollBar().blockSignals(True)
+            self.thumb_list.blockSignals(True)
             self.thumb_list.clear()
+            self.thumb_list.blockSignals(False)
+            self.thumb_list.verticalScrollBar().blockSignals(False)
         self.search_hits = {}
         self.doc = None
         ev.accept()

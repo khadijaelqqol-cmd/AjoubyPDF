@@ -12,6 +12,7 @@ import shutil
 import threading
 
 from .fitz_lazy import fitz  # يُحمَّل PyMuPDF عند أول عملية PDF
+from . import native as _native
 
 # MuPDF يُهيَّأ بوضع single-threaded، لذلك تُسلسَل كل استدعاءات PyMuPDF
 # المشتركة بين خيط الواجهة وخيوط المهام الخلفية عبر قفل واحد.
@@ -22,6 +23,14 @@ _DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹", "01234567890
 
 
 def normalize_digits(text):
+    impl = _native.function("normalize_digits")
+    if impl is not None:
+        try:
+            result = impl(text)
+        except (RuntimeError, TypeError, OverflowError):
+            result = None
+        if result is not None:
+            return result
     return str(text).translate(_DIGITS)
 
 
@@ -163,6 +172,14 @@ def merge_pdfs(paths, out_path):
 # ---------------------- تقسيم ----------------------
 def parse_ranges(text, page_count):
     """نص مثل '1-3,5,8-10' -> قائمة قوائم من أرقام الصفحات (0-based)"""
+    impl = _native.function("parse_ranges")
+    if impl is not None:
+        try:
+            return impl(text, page_count)
+        except (OverflowError, TypeError, RuntimeError, ValueError):
+            # Out-of-i64 page counts, lone surrogates or a native panic:
+            # use Python semantics.
+            pass
     groups = []
     text = normalize_digits(text).replace(" ", "").replace("،", ",")
     if not text:

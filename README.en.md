@@ -1,28 +1,29 @@
 # Ajouby PDF — Windows PDF Reader & Editor
 
-[العربية](README.md) · **English**
+[العربية](README_AR.md) · **English**
 
-A lightweight Windows desktop PDF reader and editor in the spirit of Adobe Acrobat, with a simple, child-friendly interface, full RTL support, and **19 languages**.
+A lightweight Windows desktop PDF reader and editor in the spirit of Adobe Acrobat, with a simple, child-friendly interface, full RTL support, and **19 languages**. **English is the default interface and documentation language**; Arabic is fully supported with right-to-left layout.
 
-`Version 1.8.0` · `Windows 7 / 8 / 10 / 11 (64-bit)` · `19 languages` · `Arabic RTL`
+`Version 1.8.1` · `Windows 7 / 8 / 10 / 11 (64-bit)` · `19 languages` · `English default` · `Arabic RTL`
 
 ---
 
-## 🚀 Try AjoubyPDF 1.8.0
+## 🚀 Try AjoubyPDF 1.8.1
 
-We invite Windows users to download, install and try AjoubyPDF 1.8.0.
+We invite Windows users to download, install and try AjoubyPDF 1.8.1.
 
-- **Release:** [AjoubyPDF 1.8.0](https://github.com/khadijaelqqol-cmd/AjoubyPDF/releases/tag/v1.8.0)
+- **Release:** [AjoubyPDF 1.8.1](https://github.com/khadijaelqqol-cmd/AjoubyPDF/releases/tag/v1.8.1)
 - **Feedback and bugs:** [GitHub Issues](https://github.com/khadijaelqqol-cmd/AjoubyPDF/issues)
+- **Arabic README:** [README_AR.md](README_AR.md)
 
-> **Windows installers are included in 1.8.0.** Download `AjoubyPDF_Setup_win10.exe`
+> **Windows installers are included in 1.8.1.** Download `AjoubyPDF_Setup_win10.exe`
 > (Windows 10/11, about 41 MB) or `AjoubyPDF_Setup_win7.exe` (Windows 7/8, about 33 MB)
 > and verify it against `SHA256SUMS.txt` on the release page. The installers are **not
 > code-signed**. Full steps: [Install guide](docs/INSTALL.en.md).
 
 ### Run from source (alternative)
 
-### Requirements
+### System requirements
 
 - Windows 10 or 11, 64-bit (the only platform this release was tested on).
 - Python **3.10 or newer** (tested on 3.14). During setup, tick **Add Python to PATH**.
@@ -31,8 +32,8 @@ We invite Windows users to download, install and try AjoubyPDF 1.8.0.
 
 ### Run it step by step
 
-1. On the [release page](https://github.com/khadijaelqqol-cmd/AjoubyPDF/releases/tag/v1.8.0), download
-   **`AjoubyPDF-1.8.0-source.zip`** and verify it against `SHA256SUMS.txt` on the same page.
+1. On the [release page](https://github.com/khadijaelqqol-cmd/AjoubyPDF/releases/tag/v1.8.1), download
+   **`AjoubyPDF-1.8.1-source.zip`** and verify it against `SHA256SUMS.txt` on the same page.
 2. Extract the ZIP to a normal folder, for example `C:\Users\<you>\AjoubyPDF`.
 3. Open **Command Prompt** in that folder (type `cmd` in the folder's address bar and press Enter),
    then install the dependencies once:
@@ -69,14 +70,14 @@ and reopen Command Prompt.
 
 ---
 
-## What's new in 1.8.0
+## What's new in 1.8.1
 
-- **Official Windows installers**: Inno Setup builds for Windows 10/11 (`AjoubyPDF_Setup_win10.exe`, about 41 MB) and Windows 7/8 (`AjoubyPDF_Setup_win7.exe`, about 33 MB), with in-place upgrade over previous versions and preserved user settings.
-- **Much lighter app**: the installed folder shrank from about 259 MB to about 124 MB (Windows 10/11) by removing unused PyMuPDF layout-analysis models and headers, unused Qt Quick/QML/OpenGL/Network/Svg/Pdf binaries, translations and plugins, and optional NumPy. PDF rendering and OCR quality are unchanged.
-- **Faster, leaner startup**: the Qt stylesheet is now applied once instead of twice, and drawn interface icons are cached with a bounded 256-entry cache.
-- **Cleaner memory handling**: edit models, edit history, search text and passwords are released when a tab or the window closes.
-- **No self-delete remnants**: there is no self-delete or custom-uninstaller code, button, translation, script or build artifact; only the standard Windows uninstaller remains.
-- **Previous polish kept**: 19-language UI and PDF Library, Arabic/RTL and CJK font fallbacks, OCR language manager with progress/cancellation, lazy thumbnails and page rendering.
+- **Optional Rust acceleration**: native `ajoubi._native` module for Arabic/Persian digit normalization, page-range parsing and search-key normalization, with automatic Python fallback when the module is missing or disabled; parity-tested against 1.8.0 behavior.
+- **Library content search**: searches text inside library PDFs through a persistent background worker with real cancellation, a bounded cache and prompt shutdown; normalized search ignores diacritics and alef variants.
+- **Library stability**: reuses list rows without stale data, handles rename/move/delete refreshes safely, and destroys closed Library dialogs and combo popup frames (fixes a memory leak).
+- **Search and tab stability**: never caches partial hits on cancellation, protects tab state during switches/re-entrant calls, and invalidates cached search results correctly.
+- **UI reliability**: windows and dialogs fit the available screen (1280×720), including fractional display scaling in the Windows 7/8 build, and unexpected background-worker termination is reported instead of swallowed.
+- **Kept from 1.8.0**: official installers, lighter bundle, faster startup and cleaner memory handling.
 
 Full history: [CHANGELOG.md](CHANGELOG.md)
 
@@ -91,6 +92,7 @@ Full history: [CHANGELOG.md](CHANGELOG.md)
 - **File tools**: merge, split (every N pages or ranges), compress, password-protect (AES-256), remove protection.
 - **Convert**: pages to PNG/JPG, text export, **basic text export to Word and Excel**, images to PDF. Complex layout, images and tables are not guaranteed to be preserved.
 - **OCR**: turn scanned documents into searchable PDFs locally (requires Tesseract and its language packs). No document is uploaded to an online service.
+- **Settings**: switch the interface language at any time from **Edit → Settings…** (`Ctrl+,`). English is the default; choosing Arabic switches the whole interface to right-to-left.
 
 ---
 
@@ -98,22 +100,24 @@ Full history: [CHANGELOG.md](CHANGELOG.md)
 
 | | | | |
 |---|---|---|---|
-| 🇸🇦 Arabic (primary — RTL) | 🇬🇧 English | 🇫🇷 French | 🇪🇸 Spanish |
+| 🇬🇧 **English (default)** | 🇸🇦 **العربية (Arabic — RTL)** | 🇫🇷 French | 🇪🇸 Spanish |
 | 🇩🇪 German | 🇮🇹 Italian | 🇵🇹 Portuguese | 🇹🇷 Turkish |
 | 🇷🇺 Russian | 🇨🇳 Chinese | 🇯🇵 Japanese | 🇰🇷 Korean |
 | 🇮🇳 Hindi | 🇳🇱 Dutch | 🇵🇱 Polish | 🇸🇪 Swedish |
 | 🇬🇷 Greek | 🇮🇷 Persian (RTL) | 🇺🇦 Ukrainian | |
 
-The whole UI switches to right-to-left for Arabic and Persian, and the choice is saved automatically.
+English is the default interface language. The whole UI flips to right-to-left for Arabic and Persian, and the choice is saved automatically.
+
+To switch between English and Arabic, open **Edit → Settings…** (`Ctrl+,`) and pick the language from the **Interface language** list, then click **OK**. The same choice is available in the **Language** menu for all 19 languages; it applies immediately.
 
 > PDF Library text is available in Arabic and English. Other languages show the library text in English while the rest of the interface stays translated.
 
 ---
 
-## Installers for 1.8.0
+## Installers for 1.8.1
 
 This release includes both Windows installers on the
-[Releases page](https://github.com/khadijaelqqol-cmd/AjoubyPDF/releases/tag/v1.8.0):
+[Releases page](https://github.com/khadijaelqqol-cmd/AjoubyPDF/releases/tag/v1.8.1):
 
 - `AjoubyPDF_Setup_win10.exe` — Windows 10/11 (64-bit), about **41 MB**
 - `AjoubyPDF_Setup_win7.exe` — Windows 7/8 (64-bit), about **33 MB**
@@ -122,6 +126,7 @@ Run the new installer over the old version to update: user settings in
 `HKCU\Software\Ajouby\Ajouby PDF` are preserved. Uninstall through **Settings → Apps**
 (the standard Windows uninstaller). The installers are **not code-signed**, so
 SmartScreen may warn you. Steps and silent-install options: [Install guide](docs/INSTALL.en.md).
+You can choose the application language during setup, or change it later from **Edit → Settings…** inside the app.
 
 ---
 
@@ -169,7 +174,7 @@ The build scripts run `scripts\prune_bundle.py` after PyInstaller to drop
 unused layout-analysis models, Qt modules/plugins and optional NumPy from the
 bundle (about 110 MB saved on Windows 10/11). `package_release.py` refuses
 installers whose Windows `ProductVersion` does not match the application
-version, so an old build cannot be published as 1.8.0.
+version, so an old build cannot be published as 1.8.1.
 
 Optional signing requires a real certificate; without one the files stay
 unsigned:
@@ -181,7 +186,7 @@ python scripts\release_security.py status
 python scripts\release_security.py sign release\installers\*.exe
 ```
 
-Output: `dist\AjoubyPDF-1.8.0-source.zip` - see [release/README.md](release/README.md).
+Output: `dist\AjoubyPDF-1.8.1-source.zip` - see [release/README.md](release/README.md).
 
 ---
 
@@ -209,6 +214,7 @@ Output: `dist\AjoubyPDF-1.8.0-source.zip` - see [release/README.md](release/READ
 ```bash
 python tests/test_ui.py
 python tests/test_ui_home.py
+python tests/test_settings_language.py
 python tests/test_library.py
 python tests/test_lazy.py
 python tests/test_word_excel.py
@@ -241,18 +247,19 @@ Screenshots help. Remove PDF content and any personal information before posting
 
 - **Antivirus**: the app is not code-signed, and future PyInstaller builds may be flagged. Only add a folder to your exclusions if you trust the build.
 - **OCR** requires [Tesseract](https://github.com/UB-Mannheim/tesseract/wiki) plus the `ara`, `fra` and `eng` traineddata packs, installed locally and available on `PATH` (or configured explicitly). It runs offline and never uploads documents.
-- **Code signing**: no signed binaries are published for 1.8.0. `release_security.py` only signs when a real certificate is supplied and never labels an unsigned file as signed.
+- **Code signing**: no signed binaries are published for 1.8.1. `release_security.py` only signs when a real certificate is supplied and never labels an unsigned file as signed.
 - Password-protected PDFs ask for the password once and are saved with the same protection.
-- **Memory**: lazy page and thumbnail rendering, with a 12-megapixel zoom cap. The 1.8.0 Windows 10/11 build uses about 135 MB working set at idle; opening a 200-page text PDF added about 33 MB and released it on close. The installed folder is about 124 MB (down from about 259 MB in 1.7.1).
+- **Memory**: lazy page and thumbnail rendering, with a 12-megapixel zoom cap. The Windows 10/11 build uses about 135 MB working set at idle; opening a 200-page text PDF added about 33 MB and released it on close. The installed folder is about 124 MB (down from about 259 MB in 1.7.1).
 
 ---
 
 ## Links
 
-- [Install guide (for future installer builds)](docs/INSTALL.en.md)
+- [Install guide (English)](docs/INSTALL.en.md)
 - [دليل التثبيت (عربي)](docs/INSTALL.md)
 - [User guide (English)](docs/USER_GUIDE.md)
 - [دليل الاستخدام (عربي)](docs/دليل_الاستخدام.md)
+- [Arabic README / النسخة العربية](README_AR.md)
 - [Changelog](CHANGELOG.md)
 - [Latest release](https://github.com/khadijaelqqol-cmd/AjoubyPDF/releases/latest)
 - [All releases](https://github.com/khadijaelqqol-cmd/AjoubyPDF/releases)
@@ -260,4 +267,4 @@ Screenshots help. Remove PDF content and any personal information before posting
 
 ---
 
-Made with ❤️ — **Ajouby PDF** 1.8.0
+Made with ❤️ — **Ajouby PDF** 1.8.1

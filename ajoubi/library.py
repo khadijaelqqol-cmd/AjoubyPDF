@@ -21,9 +21,9 @@ from .qt_compat import (
     QListWidget, QListWidgetItem, QListView, QAbstractItemView,
     QVBoxLayout, QHBoxLayout, QDialogButtonBox, QMenu,
     QPixmap, QPainter, QColor, QPen, QImage, QIcon, QCheckBox,
-    QThread, Signal,
+    QThread, Signal, fit_window_to_screen,
 )
-from . import i18n, proc_tasks
+from . import i18n, native as _native, proc_tasks
 from .theme import icon as theme_icon
 
 ITEMS_KEY = "library_items"
@@ -38,6 +38,10 @@ THUMB_SIZE = QSize(132, 160)
 GRID_ITEM_SIZE = QSize(178, 242)
 LIST_ITEM_HEIGHT = 62
 MAX_THUMBS = 240
+ROW_SIGNATURE_ROLE = int(Qt.UserRole) + 1
+_GRID_ALIGN = Qt.AlignHCenter | Qt.AlignTop
+_LIST_ALIGN = Qt.AlignVCenter | Qt.AlignLeading
+_LIST_SIZE_HINT = QSize(0, LIST_ITEM_HEIGHT)
 
 FILTER_ALL = "__all__"
 FILTER_FAV = "__fav__"
@@ -53,9 +57,22 @@ SORT_CHOICES = (
 FAV_COLOR = QColor("#e0a12a")
 
 
+@lru_cache(maxsize=16384)
+def _norm_abs(path_text):
+    return os.path.normcase(os.path.abspath(path_text))
+
+
 def _norm(path):
     """مفتاح موحّد لمقارنة المسارات على ويندوز (حالة الأحرف والفواصل)"""
-    return os.path.normcase(os.path.abspath(str(path)))
+    text = str(path)
+    # Fast path for drive-absolute and UNC paths (the overwhelming majority
+    # in the library): matches ``drive and os.path.isabs(text)`` on Windows
+    # without paying for splitdrive/isabs on every row.
+    if len(text) >= 3 and text[1] == ":" and text[2] in "\\/":
+        return _norm_abs(text)
+    if len(text) >= 2 and text[0] in "\\/" and text[1] in "\\/":
+        return _norm_abs(text)
+    return os.path.normcase(os.path.abspath(text))
 
 
 def _format_size(num):
@@ -94,11 +111,33 @@ def _search_key(text):
 
     النتائج مُخبّأة لأن نفس النص (اسم/مسار/فئة) يُطبَّع مع كل ضغطة مفتاح.
     """
+    native_fn = _native.function("search_key")
+    if native_fn is not None:
+        try:
+            result = native_fn(text)
+        except Exception:
+            result = None
+        if result is not None:
+            return result
     text = unicodedata.normalize("NFKD", str(text or "").casefold())
     text = "".join(ch for ch in text if not unicodedata.combining(ch))
     text = "".join(ch for ch in text if not ("\u064b" <= ch <= "\u065f"))
     text = text.replace("\u0640", "").translate(_AR_SEARCH_MAP)
     return " ".join(text.split())
+
+
+@lru_cache(maxsize=8192)
+def _metadata_search_key(name, path, category):
+    """Normalized metadata haystack cached per item fields.
+
+    Repeated library keystrokes normally see unchanged item metadata; caching
+    the final key avoids re-running path splitting and Unicode normalization
+    for every row on every refresh. ``_search_key.__wrapped__`` bypasses the
+    public query LRU so raw joined haystacks are not stored twice.
+    """
+    return _search_key.__wrapped__(" ".join((
+        name, os.path.basename(path), category, os.path.dirname(path),
+    )))
 
 
 class LibraryStore:
@@ -107,6 +146,7 @@ class LibraryStore:
     def __init__(self, settings):
         self.settings = settings
         self.thumbs = {}
+        self._thumb_sigs = {}
         self.items = self._load_items()
         self.categories = self._load_categories()
         self._sync_categories()
@@ -241,6 +281,8 @@ class LibraryStore:
         self.items = [it for it in self.items
                       if _norm(it["path"]) != key]
         if len(self.items) != before:
+            self.thumbs.pop(key, None)
+            self._thumb_sigs.pop(key, None)
             self.save()
             return True
         return False
@@ -279,15 +321,35 @@ class LibraryStore:
         pm = self.thumbs.get(_norm(path))
         return pm is not None and not pm.isNull()
 
-    def thumbnail(self, path):
+    @staticmethod
+    def _thumbnail_signature(path):
+        try:
+            st = os.stat(path)
+        except OSError:
+            return None
+        return (st.st_mtime_ns, st.st_size)
+
+    def thumbnail_is_stale(self, path):
+        """True when the cached thumbnail is missing or its source changed."""
         key = _norm(path)
         pm = self.thumbs.get(key)
-        if pm is not None:
+        if pm is None or pm.isNull():
+            return True
+        return self._thumb_sigs.get(key) != self._thumbnail_signature(path)
+
+    def thumbnail(self, path):
+        key = _norm(path)
+        sig = self._thumbnail_signature(path)
+        pm = self.thumbs.get(key)
+        if pm is not None and self._thumb_sigs.get(key) == sig:
             return pm
         pm = self._render_thumbnail(path)
-        if len(self.thumbs) >= MAX_THUMBS:
-            self.thumbs.pop(next(iter(self.thumbs)), None)
+        if key not in self.thumbs and len(self.thumbs) >= MAX_THUMBS:
+            old_key = next(iter(self.thumbs))
+            self.thumbs.pop(old_key, None)
+            self._thumb_sigs.pop(old_key, None)
         self.thumbs[key] = pm
+        self._thumb_sigs[key] = sig
         return pm
 
     def _render_thumbnail(self, path):
@@ -338,7 +400,9 @@ class LibraryStore:
             fmt = (QImage.Format_RGBA8888 if pix.alpha
                    else QImage.Format_RGB888)
             img = QImage(samples, pix.width, pix.height, pix.stride, fmt)
-            pm = QPixmap.fromImage(img.copy())
+            # samples/pix stay alive across fromImage, which copies the pixels
+            # into Qt-owned storage; the extra img.copy() is unnecessary.
+            pm = QPixmap.fromImage(img)
             del pix
             return pm
         except Exception:
@@ -366,35 +430,14 @@ class _ContentSearchWorker(QThread):
 
     def run(self):
         # PyMuPDF يعمل في عملية منفصلة فقط؛ هذا الخيط ينتظر النتيجة.
+        # Phase 4: يستخدم عامل البحث الدائم مع إمكانية الإلغاء.
         try:
-            self._proc, self._conn, self._cancel = proc_tasks.start_process(
-                proc_tasks.content_search_worker, (self.items, self.query))
-            while True:
-                if self.isInterruptionRequested():
-                    self._cancel.set()
-                    break
-                if self._conn.poll(0.1):
-                    ok, payload = self._conn.recv()
-                    if ok and not self.isInterruptionRequested():
-                        self.found.emit(self.query, payload)
-                    break
-                if not self._proc.is_alive():
-                    break
+            paths = proc_tasks.search_content(
+                self.items, self.query, self.isInterruptionRequested)
+            if paths is not None and not self.isInterruptionRequested():
+                self.found.emit(self.query, paths)
         except Exception:
             pass
-        finally:
-            if self._proc is not None:
-                if self._proc.is_alive():
-                    self._cancel.set()
-                    self._proc.join(1)
-                if self._proc.is_alive():
-                    self._proc.terminate()
-                    self._proc.join(1)
-            if self._conn is not None:
-                try:
-                    self._conn.close()
-                except Exception:
-                    pass
 
 
 class LibraryDialog(QDialog):
@@ -414,6 +457,10 @@ class LibraryDialog(QDialog):
         self._content_query = ""
         self._content_worker = None
         self._content_pending = False
+        self._row_items = {}
+        self._row_sigs = {}
+        self._row_order = []
+        self._sorted_cache = None
         self._search_timer = QTimer(self)
         self._search_timer.setSingleShot(True)
         self._search_timer.timeout.connect(self._start_content_search)
@@ -543,13 +590,12 @@ class LibraryDialog(QDialog):
         self.category.currentIndexChanged.connect(self._on_category_changed)
         self.fav_btn.toggled.connect(self._on_fav_toggled)
         self.sort.currentIndexChanged.connect(self._on_sort_changed)
-        self.grid_btn.clicked.connect(lambda: self._set_view("grid"))
-        self.list_btn.clicked.connect(lambda: self._set_view("list"))
+        self.grid_btn.clicked.connect(self._on_grid_clicked)
+        self.list_btn.clicked.connect(self._on_list_clicked)
         self.list.itemDoubleClicked.connect(self._open_item)
         self.list.itemActivated.connect(self._open_item)
         self.list.customContextMenuRequested.connect(self._context_menu)
-        self.list.verticalScrollBar().valueChanged.connect(
-            lambda *a: self._ensure_thumbs())
+        self.list.verticalScrollBar().valueChanged.connect(self._on_list_scrolled)
 
     def _update_texts(self):
         self.setWindowTitle(i18n.tr("library"))
@@ -652,6 +698,15 @@ class LibraryDialog(QDialog):
         self.list_btn.setChecked(not grid)
         self._refresh()
 
+    def _on_grid_clicked(self, *_args):
+        self._set_view("grid")
+
+    def _on_list_clicked(self, *_args):
+        self._set_view("list")
+
+    def _on_list_scrolled(self, *_args):
+        self._ensure_thumbs()
+
     def _set_view(self, view):
         if view not in ("grid", "list"):
             return
@@ -726,14 +781,51 @@ class LibraryDialog(QDialog):
     # ------------------------------------------------------------------
     # القائمة
     # ------------------------------------------------------------------
+    def _fill_context(self):
+        """Localized templates resolved once per refresh instead of per row."""
+        return {
+            "grid": self._view == "grid",
+            "pages_fmt": i18n.tr("library_pages"),
+            "category_fmt": i18n.tr("library_category"),
+            "date_fmt": i18n.tr("library_date"),
+            "favorites": i18n.tr("library_favorites"),
+        }
+
     def _filtered_items(self):
         query = _search_key(self.search.text())
         tokens = query.split()
         content_ready = (self.content_btn.isChecked() and
                          self._content_query == query and bool(tokens))
         flt = self.category.currentData() or FILTER_ALL
+        items = self.store.items
+        sort_mode = self._sort
+        # Cache the sorted store order: filtering preserves relative order,
+        # so repeated keystrokes avoid re-sorting thousands of rows.
+        sig = (sort_mode, id(items), len(items),
+               tuple((id(it), it.get("name"), it.get("added"))
+                     for it in items))
+        cached = getattr(self, "_sorted_cache", None)
+        if cached is not None and cached[0] == sig:
+            ordered = cached[1]
+        else:
+            ordered = list(items)
+            if sort_mode.startswith("name"):
+                ordered.sort(
+                    key=lambda it: (
+                        os.path.splitext(it["name"])[0].casefold(),
+                        it["name"].casefold()),
+                    reverse=sort_mode == "name_desc")
+            else:
+                ordered.sort(
+                    key=lambda it: (it.get("added") or "",
+                                    it["name"].casefold()),
+                    reverse=sort_mode == "date_desc")
+            try:
+                self._sorted_cache = (sig, ordered)
+            except Exception:
+                pass
         rows = []
-        for item in self.store.items:
+        for item in ordered:
             category = item.get("category") or ""
             if flt == FILTER_FAV and not item.get("favorite"):
                 continue
@@ -743,59 +835,202 @@ class LibraryDialog(QDialog):
                     category != flt:
                 continue
             if tokens:
-                haystack = _search_key(" ".join((
-                    item["name"], os.path.basename(item["path"]),
-                    category, os.path.dirname(item["path"]),
-                )))
+                haystack = _metadata_search_key(
+                    item["name"], item["path"], category)
                 metadata_ok = all(token in haystack for token in tokens)
                 content_ok = (content_ready and
                               item["path"] in self._content_matches)
                 if not (metadata_ok or content_ok):
                     continue
             rows.append(item)
-
-        if self._sort.startswith("name"):
-            rows.sort(
-                key=lambda it: (os.path.splitext(it["name"])[0].casefold(),
-                                it["name"].casefold()),
-                reverse=self._sort == "name_desc")
-        else:
-            rows.sort(
-                key=lambda it: (it.get("added") or "",
-                                it["name"].casefold()),
-                reverse=self._sort == "date_desc")
         return rows
+
+    def _row_signature(self, item, has_thumb):
+        return (
+            self._view,
+            i18n.get_language(),
+            bool(item.get("favorite")),
+            int(item.get("pages") or 0),
+            int(item.get("size") or 0),
+            str(item.get("category") or ""),
+            str(item.get("added") or ""),
+            str(item.get("name") or ""),
+            str(item.get("path") or ""),
+            bool(has_thumb),
+        )
+
+    def _has_thumb_key(self, key):
+        thumbs = getattr(self.store, "thumbs", None)
+        if thumbs is not None:
+            pm = thumbs.get(key)
+            return pm is not None and not pm.isNull()
+        return self.store.has_thumbnail(key)
+
+    def _write_row(self, row, item, placeholder_icon, signature, ctx=None):
+        if row.data(Qt.UserRole) != item["path"]:
+            row.setData(Qt.UserRole, item["path"])
+        self._fill_item(row, item, placeholder_icon,
+                        has_thumb=bool(signature[-1]), ctx=ctx)
+        if signature[0] == "grid":
+            row.setSizeHint(GRID_ITEM_SIZE)
+            row.setTextAlignment(_GRID_ALIGN)
+        else:
+            row.setSizeHint(_LIST_SIZE_HINT)
+            row.setTextAlignment(_LIST_ALIGN)
+        row.setData(ROW_SIGNATURE_ROLE, signature)
+
+    def _rebuild_row_cache_from_list(self):
+        self._row_items = {}
+        self._row_sigs = {}
+        self._row_order = []
+        for index in range(self.list.count()):
+            row = self.list.item(index)
+            path = row.data(Qt.UserRole)
+            key = _norm(path) if path else None
+            if key is None or key in self._row_items:
+                continue
+            self._row_items[key] = row
+            self._row_sigs[key] = row.data(ROW_SIGNATURE_ROLE)
+            self._row_order.append(key)
 
     def _refresh(self):
         current = self.list.currentItem()
         selected = current.data(Qt.UserRole) if current is not None else None
 
         rows = self._filtered_items()
-        self.list.blockSignals(True)
-        self.list.clear()
+        placeholder_icon = theme_icon("page", 64, QColor("#b7c2cf"))
+        fill_ctx = self._fill_context()
+
+        # If something else cleared/edited the widget directly, resync.
+        if self.list.count() != len(self._row_order):
+            self._rebuild_row_cache_from_list()
+        cache_items = self._row_items
+        cache_sigs = self._row_sigs
+        old_order = self._row_order
+
+        desired = []
+        desired_keys = []
+        item_by_key = {}
+        new_sigs = {}
+        changed = set()
         for item in rows:
-            row = QListWidgetItem()
-            row.setData(Qt.UserRole, item["path"])
-            self._fill_item(row, item)
-            if self._view == "grid":
-                row.setSizeHint(GRID_ITEM_SIZE)
-                row.setTextAlignment(Qt.AlignHCenter | Qt.AlignTop)
+            key = _norm(item["path"])
+            desired.append((key, item))
+            desired_keys.append(key)
+            item_by_key[key] = item
+            signature = self._row_signature(item, self._has_thumb_key(key))
+            new_sigs[key] = signature
+            old_sig = cache_sigs.get(key)
+            if old_sig != signature or key not in cache_items:
+                changed.add(key)
+
+        self.list.blockSignals(True)
+        self.list.setUpdatesEnabled(False)
+        try:
+            if desired_keys == old_order:
+                for key in changed:
+                    row = cache_items.get(key)
+                    if row is None:
+                        continue
+                    item = item_by_key[key]
+                    self._write_row(row, item, placeholder_icon,
+                                    new_sigs[key], fill_ctx)
             else:
-                row.setSizeHint(QSize(0, LIST_ITEM_HEIGHT))
-                row.setTextAlignment(Qt.AlignVCenter | Qt.AlignLeading)
-            self.list.addItem(row)
-        self.list.blockSignals(False)
+                desired_set = set(desired_keys)
+                old_index = {key: idx for idx, key in enumerate(old_order)}
+                # Is the new list an order-preserving subset of the old one?
+                new_subset = (all(key in old_index for key in desired_keys) and
+                              all(old_index[desired_keys[i]] <
+                                  old_index[desired_keys[i + 1]]
+                                  for i in range(len(desired_keys) - 1)))
+                # Is the old list an order-preserving subset of the new one?
+                desired_index = {key: idx for idx, key in enumerate(desired_keys)}
+                old_subset = (all(key in desired_index for key in old_order) and
+                              all(desired_index[old_order[i]] <
+                                  desired_index[old_order[i + 1]]
+                                  for i in range(len(old_order) - 1)))
+                if new_subset:
+                    remove = [idx for idx, key in enumerate(old_order)
+                              if key not in desired_set]
+                    for idx in reversed(remove):
+                        self.list.takeItem(idx)
+                    for key in old_order:
+                        if key not in desired_set:
+                            cache_items.pop(key, None)
+                            cache_sigs.pop(key, None)
+                    self._row_order = list(desired_keys)
+                    for key in changed:
+                        row = cache_items.get(key)
+                        if row is None:
+                            continue
+                        item = item_by_key[key]
+                        self._write_row(row, item, placeholder_icon,
+                                        new_sigs[key], fill_ctx)
+                elif old_subset:
+                    new_order = []
+                    cursor = 0
+                    for target_idx, (key, item) in enumerate(desired):
+                        if cursor < len(old_order) and old_order[cursor] == key:
+                            cursor += 1
+                            row = cache_items[key]
+                        else:
+                            row = QListWidgetItem()
+                            row.setData(Qt.UserRole, item["path"])
+                            self.list.insertItem(target_idx, row)
+                            cache_items[key] = row
+                            changed.add(key)
+                        if key in changed:
+                            self._write_row(row, item, placeholder_icon,
+                                            new_sigs[key], fill_ctx)
+                        new_order.append(key)
+                    self._row_order = new_order
+                else:
+                    # General reorder: detach all rows, reinsert reusing
+                    # retained item objects in the new order.
+                    kept = {}
+                    for idx in range(self.list.count() - 1, -1, -1):
+                        row = self.list.takeItem(idx)
+                        if row is None:
+                            continue
+                        path = row.data(Qt.UserRole)
+                        key = _norm(path) if path else None
+                        if key in desired_set and key not in kept:
+                            kept[key] = row
+                    new_items = {}
+                    new_order = []
+                    for key, item in desired:
+                        row = kept.get(key) or cache_items.get(key)
+                        if row is None:
+                            row = QListWidgetItem()
+                            row.setData(Qt.UserRole, item["path"])
+                            changed.add(key)
+                        if key in changed:
+                            self._write_row(row, item, placeholder_icon,
+                                            new_sigs[key], fill_ctx)
+                        self.list.addItem(row)
+                        new_items[key] = row
+                        new_order.append(key)
+                    cache_items.clear()
+                    cache_items.update(new_items)
+                    cache_sigs.clear()
+                    cache_sigs.update(new_sigs)
+                    self._row_order = new_order
+                for key in list(cache_sigs):
+                    if key not in desired_set:
+                        cache_sigs.pop(key, None)
+            cache_sigs.update(new_sigs)
+        finally:
+            self.list.setUpdatesEnabled(True)
+            self.list.blockSignals(False)
 
         self.count.setText(i18n.tr("library_summary", len(rows)))
         if rows:
             self.empty.hide()
             self.list.show()
             if selected:
-                for index in range(self.list.count()):
-                    candidate = self.list.item(index)
-                    if _norm(candidate.data(Qt.UserRole)) == _norm(selected):
-                        self.list.setCurrentItem(candidate)
-                        break
+                candidate = cache_items.get(_norm(selected))
+                if candidate is not None:
+                    self.list.setCurrentItem(candidate)
         else:
             self.list.hide()
             self.empty.setText(
@@ -804,62 +1039,109 @@ class LibraryDialog(QDialog):
             self.empty.show()
         QTimer.singleShot(0, self._ensure_thumbs)
 
-    def _fill_item(self, row, item):
+    def _fill_item(self, row, item, placeholder_icon=None, has_thumb=None,
+                   ctx=None):
+        if ctx is None:
+            ctx = self._fill_context()
         favorite = bool(item.get("favorite"))
         mark = "★ " if favorite else ""
-        details = []
-        if item.get("pages"):
-            details.append(i18n.tr("library_pages", item["pages"]))
+        pages = item.get("pages")
+        pages_text = ctx["pages_fmt"].format(pages) if pages else ""
         size_text = _format_size(item.get("size"))
+        category = item.get("category") or ""
+        added = item.get("added")
+        details = []
+        if pages_text:
+            details.append(pages_text)
         if size_text != "—":
             details.append(size_text)
 
-        if self._view == "grid":
+        if ctx["grid"]:
             text = mark + _short(item["name"])
             if details:
                 text += "\n" + " • ".join(details)
         else:
             meta = list(details)
-            if item.get("category"):
-                meta.append(item["category"])
-            if item.get("added"):
-                meta.append(str(item["added"])[:10])
+            if category:
+                meta.append(category)
+            if added:
+                meta.append(str(added)[:10])
             text = mark + item["name"]
             if meta:
                 text += "   —   " + " • ".join(meta)
         row.setText(text)
 
         tooltip = [item["path"]]
-        if item.get("pages"):
-            tooltip.append(i18n.tr("library_pages", item["pages"]))
+        if pages_text:
+            tooltip.append(pages_text)
         if size_text != "—":
             tooltip.append(size_text)
-        if item.get("category"):
-            tooltip.append(i18n.tr("library_category", item["category"]))
-        if item.get("added"):
-            tooltip.append(i18n.tr("library_date", str(item["added"])[:10]))
+        if category:
+            tooltip.append(ctx["category_fmt"].format(category))
+        if added:
+            tooltip.append(ctx["date_fmt"].format(str(added)[:10]))
         if favorite:
-            tooltip.append(i18n.tr("library_favorites"))
+            tooltip.append(ctx["favorites"])
         row.setToolTip("\n".join(tooltip))
 
-        if self.store.has_thumbnail(item["path"]):
+        if has_thumb is None:
+            has_thumb = self.store.has_thumbnail(item["path"])
+        if has_thumb:
             row.setIcon(QIcon(self.store.thumbnail(item["path"])))
         else:
-            row.setIcon(theme_icon("page", 64, QColor("#b7c2cf")))
+            if placeholder_icon is None:
+                placeholder_icon = theme_icon("page", 64, QColor("#b7c2cf"))
+            row.setIcon(placeholder_icon)
+
+    def _visible_rows(self):
+        """Return row indices intersecting the viewport, or None to fall back.
+
+        Row rectangles are laid out top-to-bottom in list order, so a binary
+        search skips the thousands of off-screen rows instead of calling
+        visualItemRect for every item on each scroll tick.
+        """
+        count = self.list.count()
+        if count <= 0:
+            return []
+        viewport = self.list.viewport().rect()
+        top = viewport.top()
+        lo, hi = 0, count
+        while lo < hi:
+            mid = (lo + hi) // 2
+            rect = self.list.visualItemRect(self.list.item(mid))
+            if not rect.isValid():
+                return None
+            if rect.bottom() < top:
+                lo = mid + 1
+            else:
+                hi = mid
+        rows = []
+        for index in range(lo, count):
+            rect = self.list.visualItemRect(self.list.item(index))
+            if not rect.isValid():
+                continue
+            if rect.top() > viewport.bottom():
+                break
+            if rect.intersects(viewport):
+                rows.append(index)
+        return rows
 
     def _ensure_thumbs(self):
         """يرسم صور المصغّرات للعناصر المرئية فقط (توفير للوقت والرام)"""
         if self.list.count() == 0 or not self.list.isVisible():
             return
-        viewport = self.list.viewport().rect()
+        visible = self._visible_rows()
+        if visible is None:
+            visible = range(self.list.count())
         loaded = 0
-        for index in range(self.list.count()):
+        for index in visible:
             row = self.list.item(index)
             path = row.data(Qt.UserRole)
-            if self.store.has_thumbnail(path):
-                continue
-            rect = self.list.visualItemRect(row)
-            if rect.isValid() and not rect.intersects(viewport):
+            stale_fn = getattr(self.store, "thumbnail_is_stale", None)
+            if stale_fn is not None:
+                if not stale_fn(path):
+                    continue
+            elif self.store.has_thumbnail(path):
                 continue
             pm = self.store.thumbnail(path)
             if pm is not None and not pm.isNull():
@@ -1007,6 +1289,7 @@ class LibraryDialog(QDialog):
     # ------------------------------------------------------------------
     def showEvent(self, ev):
         super().showEvent(ev)
+        fit_window_to_screen(self)
         self.search.setFocus()
         QTimer.singleShot(0, self._ensure_thumbs)
 
@@ -1016,11 +1299,16 @@ class LibraryDialog(QDialog):
 
     def closeEvent(self, ev):
         self._cancel_content_search()
+        clean = True
         if self._content_worker is not None:
             # إلغاء تعاوني وانتظار محدود؛ لا انتظار بلا نهاية.
             self._content_worker.requestInterruption()
             if not self._content_worker.wait(4000):
                 self._content_worker.terminate()
                 self._content_worker.wait(1000)
+                clean = False
             self._content_worker = None
+        if clean:
+            # لا نُبقي عملية بحث دائمة بعد إغلاق نافذة المكتبة.
+            proc_tasks.shutdown_content_service()
         super().closeEvent(ev)

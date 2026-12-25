@@ -1,8 +1,8 @@
 # Ajouby PDF — Installation Guide
 
-This guide walks through installing **Ajouby PDF 1.8.0** on Windows, including the language choices at the start of setup.
+This guide walks through installing **Ajouby PDF 1.8.1** on Windows, including the language choices at the start of setup.
 
-> **1.8.0 note:** this release includes Windows installers (`AjoubyPDF_Setup_win10.exe` for Windows 10/11 and `AjoubyPDF_Setup_win7.exe` for Windows 7/8). The installers are **not code-signed**. To run from source instead, follow the steps in the [README](../README.en.md).
+> **1.8.1 note:** this release includes Windows installers (`AjoubyPDF_Setup_win10.exe` for Windows 10/11 and `AjoubyPDF_Setup_win7.exe` for Windows 7/8). The installers are **not code-signed**. To run from source instead, follow the steps in the [README](../README.md).
 
 ---
 
@@ -54,10 +54,10 @@ This only controls the language of the setup wizard texts and buttons. You can c
 The next page is **“Application language”** and lists all **19 languages**:
 
 - Arabic, English, Français, Español, Deutsch, Italiano, Português, Türkçe, Русский, 中文, 日本語, 한국어, हिन्दी, Nederlands, Polski, Svenska, Ελληνικά, فارسی, Українська.
-- The default follows the setup language, then the Windows UI language, then English.
+- The installer's preselected language follows the setup language, then the Windows UI language, then English. When no language is saved or supplied by the installer, the app defaults to **English**.
 - Your choice becomes the application UI language on first launch and is stored in `language.txt` inside the install folder.
 
-You can change it later from the **Language** menu in the app, without reinstalling.
+You can change it later from **Edit → Settings…** (`Ctrl+,`) or the **Language** menu in the app, without reinstalling.
 
 > **Note:** If you already have the app installed and changed its language inside the app, an upgrade keeps your choice unless you pick a different language on this page.
 
@@ -79,11 +79,11 @@ You can change it later from the **Language** menu in the app, without reinstall
 ## 5. First launch
 
 - Open the app from the Start menu or the desktop shortcut.
-- It starts in the language you chose during setup.
+- It starts in the language you chose during setup; English is the default when no choice is set.
 - The **Guide** button or **F1** opens the built-in user guide.
 - Drag any PDF into the window, or use the **Open a file** card.
 
-To change the language later: **Language** menu → pick a language. It applies immediately and is saved.
+To change the language later: open **Edit → Settings…** (`Ctrl+,`), choose English or Arabic (or any of the 19 languages), and click **OK**. You can also use the **Language** menu. It applies immediately and is saved.
 
 ---
 
@@ -167,4 +167,4 @@ OCR runs locally only and never uploads a document.
 
 ---
 
-[Back to README](../README.en.md) · [User guide](USER_GUIDE.md)
+[Back to README](../README.md) · [User guide](USER_GUIDE.md)

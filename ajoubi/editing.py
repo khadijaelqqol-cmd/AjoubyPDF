@@ -258,13 +258,21 @@ class Selection:
 def hit_test(elements, point, tolerance=2.0):
     """Topmost element under a page-space point."""
     p = fitz.Point(point)
+    px, py = p.x, p.y
     best, best_score = None, -1
     for el in elements:
-        r = el.rect()
-        if (r.x0 - tolerance <= p.x <= r.x1 + tolerance and
-                r.y0 - tolerance <= p.y <= r.y1 + tolerance):
+        if type(el) is Element:
+            x0, y0, x1, y1 = el.bbox
+        else:
+            # Preserve duck-typed/custom elements that override rect().
+            r = el.rect()
+            x0, y0, x1, y1 = r.x0, r.y0, r.x1, r.y1
+        if (x0 - tolerance <= px <= x1 + tolerance and
+                y0 - tolerance <= py <= y1 + tolerance):
+            width = max(0.0, x1 - x0)
+            height = max(0.0, y1 - y0)
             score = _KIND_ORDER.get(el.kind, 0) * 1_000_000
-            score -= r.get_area()           # prefer the smallest match
+            score -= width * height        # prefer the smallest match
             if score > best_score:
                 best, best_score = el, score
     return best

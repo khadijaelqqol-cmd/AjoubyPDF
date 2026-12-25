@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""نظام تعدد اللغات - 19 لغة مع دعم RTL للعربية والفارسية"""
+"""نظام تعدد اللغات - الإنجليزية افتراضية، 19 لغة مع دعم RTL للعربية والفارسية"""
 
 import logging
 
@@ -10,6 +10,8 @@ from .translations_extra import EXTRA
 from .translations_19a import PART_A
 from .translations_19b import PART_B
 from .translations_19c import PART_C
+from .translations_phase4 import PART4
+from .translations_settings import SETTINGS_I18N
 
 # ملاحظة: بدون إيموجي الأعلام لأن ويندوز لا يدعمها (تظهر حروفاً مثل SA/GB)
 LANGUAGES = {
@@ -45,9 +47,10 @@ def _merge(*layers):
 
 
 TRANSLATIONS = _merge(PART1, PART2, UI_TRANSLATIONS, EXTRA,
-                      PART_A, PART_B, PART_C)
+                      PART_A, PART_B, PART_C, PART4, SETTINGS_I18N)
 
-_current = "ar"
+DEFAULT_LANGUAGE = "en"
+_current = DEFAULT_LANGUAGE
 _logger = logging.getLogger("ajoubi.i18n")
 _missing_logged = set()
 

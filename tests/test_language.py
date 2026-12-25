@@ -51,9 +51,9 @@ def remove_lang():
 
 
 try:
-    # 1) لا إعدادات ولا ملف → العربية، دون كتابة أي شيء
+    # 1) لا إعدادات ولا ملف → الإنجليزية الافتراضية، دون كتابة أي شيء
     s = FakeSettings()
-    assert initial_language(s, base) == "ar"
+    assert initial_language(s, base) == "en"
     assert s.writes == {}, s.writes
 
     # 2) اللغة المحفوظة داخل البرنامج تُحترم عند غياب ملف المثبّت
@@ -67,10 +67,10 @@ try:
     assert initial_language(s, base) == "ja"
     assert s.writes == {"language": "ja", "installer_language": "ja"}, s.writes
 
-    # 4) رمز غير مدعوم → العربية
+    # 4) رمز غير مدعوم → الإنجليزية الافتراضية
     write_lang("xx")
     s = FakeSettings()
-    assert initial_language(s, base) == "ar"
+    assert initial_language(s, base) == "en"
     assert s.writes == {}, s.writes
 
     # 5) ملف بترميز UTF-8 مع BOM (كما يكتبه المثبّت)
@@ -110,11 +110,15 @@ try:
     assert initial_language(s, base) == "de"
     assert s.writes == {}, s.writes
 
-    # 11) لا ملف ولا إعدادات لكن مجلد غير موجود → العربية
-    assert initial_language(FakeSettings(), os.path.join(base, "missing")) == "ar"
+    # 11) لا ملف ولا إعدادات لكن مجلد غير موجود → الإنجليزية الافتراضية
+    assert initial_language(FakeSettings(), os.path.join(base, "missing")) == "en"
+
+    # 12) الثابت الافتراضي في نظام الترجمة إنجليزي
+    assert i18n.DEFAULT_LANGUAGE == "en"
+    assert i18n.missing_translations() == {}
 
     print("INITIAL LANGUAGE TESTS PASSED "
-          "(installer choice, upgrades, 19 codes)")
+          "(English default, installer choice, upgrades, 19 codes)")
 finally:
     remove_lang()
     shutil.rmtree(base, ignore_errors=True)

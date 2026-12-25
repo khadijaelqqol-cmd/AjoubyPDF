@@ -27,13 +27,20 @@ ROOT = Path(__file__).resolve().parents[1]
 OUTPUT_DIR = ROOT / "dist"
 
 SKIP_DIRS = {".git", "build", "dist", "Python38", "__pycache__",
-             ".venv", "venv", "env"}
-SKIP_FILES = ("*.pyc", "*.pyo", "*.spec", "*.log", ".DS_Store",
+             ".venv", "venv", "env", "target"}
+SKIP_FILES = ("*.pyc", "*.pyo", "*.pyd", "*.spec", "*.log", ".DS_Store",
               "Thumbs.db", "Desktop.ini", "~$*", "ajouby_selftest.json")
 SKIP_PREFIXES = ("release/installers/",)
 # Generated release metadata must not be embedded in the source archive: its
-# hashes describe binaries that are not inside the archive.
-SKIP_RELATIVE = {"release/SHA256SUMS.txt"}
+# hashes describe binaries that are not inside the archive. Internal
+# verification reports stay local as well.
+SKIP_RELATIVE = {
+    "release/SHA256SUMS.txt",
+    "FINAL_ACCEPTANCE_REPORT.md",
+    "FINAL_RELEASE_REPORT.md",
+    "INSTALLATION_TEST_REPORT.md",
+    "PHASE6_PROGRESS.md",
+}
 
 
 def app_version() -> str:

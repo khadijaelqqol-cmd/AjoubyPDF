@@ -15,6 +15,15 @@ dist/
 # Local Python 3.8 toolchain used for the Windows 7/8 build
 Python38/
 
+# Rust build output
+rust/target/
+*.pyd
+
+# Internal verification reports (kept locally, not part of the public release)
+/FINAL_*_REPORT.md
+/INSTALLATION_TEST_REPORT.md
+/PHASE6_PROGRESS.md
+
 # Built installers: upload them as GitHub Release assets instead of committing them
 release/installers/*.exe
 release/installers/*.zip

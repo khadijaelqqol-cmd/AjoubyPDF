@@ -119,7 +119,7 @@ From the “File” menu you can:
 
 Type a word in the search box and press Enter. The app jumps to the first matching page and highlights matches in yellow.
 
-To change the language, open the “Language” menu and pick one. The whole interface flips to right-to-left for Arabic and Persian, and your choice is remembered.
+To change the language, open **Settings** (**Edit → Settings…** or `Ctrl+,`) and choose English or Arabic, or use the **Language** menu to pick any of the 19 languages. English is the default; the whole interface flips to right-to-left for Arabic and Persian, and your choice is remembered.
 
 ## 12. Keyboard shortcuts
 
@@ -153,4 +153,4 @@ To change the language, open the “Language” menu and pick one. The whole int
 
 *Ajouby PDF — User Guide*
 
-[Back to README](../README.en.md)
+[Back to README](../README.md)

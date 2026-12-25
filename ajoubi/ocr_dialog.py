@@ -7,6 +7,7 @@ from .qt_compat import (
     Qt, QDialog, QVBoxLayout, QHBoxLayout, QLabel, QComboBox, QPushButton,
     QDialogButtonBox, QMessageBox, QTableWidget, QTableWidgetItem,
     QHeaderView, QAbstractItemView, QApplication, dialog_exec,
+    fit_window_to_screen,
 )
 from . import i18n, ocr_langs
 
@@ -67,6 +68,10 @@ class OCRLanguageManagerDialog(QDialog):
         self.close_btn.clicked.connect(self.accept)
         root.addWidget(buttons)
         self.refresh()
+
+    def showEvent(self, ev):
+        super().showEvent(ev)
+        fit_window_to_screen(self)
 
     def refresh(self):
         try:
@@ -196,6 +201,10 @@ class OCRLanguagePickDialog(QDialog):
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         root.addWidget(buttons)
+
+    def showEvent(self, ev):
+        super().showEvent(ev)
+        fit_window_to_screen(self)
 
     def selected(self):
         out = []

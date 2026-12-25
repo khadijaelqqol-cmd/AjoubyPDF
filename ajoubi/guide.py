@@ -144,7 +144,7 @@ _AR = {
             "title": "١٠. ابحث وغيّر اللغة",
             "blocks": [
                 ("p", "اكتب كلمة في مربع البحث واضغط Enter. سينتقل البرنامج إلى أول صفحة تحتوي النتائج ويظلّلها بالأصفر."),
-                ("p", "لتغيير اللغة: قائمة «اللغة» ثم اختر لغتك. تتحول الواجهة كاملة إلى اليمين لليسار عند العربية والفارسية، ويُحفظ اختيارك تلقائياً."),
+                ("p", "لتغيير اللغة: افتح **الإعدادات** (قائمة «تحرير» ← «الإعدادات…» أو `Ctrl+,`) واختر الإنجليزية أو العربية، أو استخدم قائمة «اللغة» لاختيار أي من اللغات الـ19. الإنجليزية هي الافتراضية، وتتحول الواجهة كاملة إلى اليمين لليسار عند العربية والفارسية، ويُحفظ اختيارك تلقائياً."),
             ],
         },
         {
@@ -309,7 +309,7 @@ _EN = {
             "title": "10. Search and change language",
             "blocks": [
                 ("p", "Type a word in the search box and press Enter. The app jumps to the first matching page and highlights matches in yellow."),
-                ("p", "To change the language, open the “Language” menu and pick one. The whole interface flips to right-to-left for Arabic and Persian, and your choice is remembered."),
+                ("p", "To change the language, open **Settings** (**Edit → Settings…** or `Ctrl+,`) and choose English or Arabic, or use the **Language** menu to pick any of the 19 languages. English is the default; the whole interface flips to right-to-left for Arabic and Persian, and your choice is remembered."),
             ],
         },
         {

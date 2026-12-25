@@ -23,6 +23,7 @@ echo [1/2] Running PyInstaller with Python 3.8...
   --add-data "assets\ajouby.png;assets" ^
   --hidden-import fitz --hidden-import pymupdf ^
   --hidden-import docx --hidden-import openpyxl ^
+  --exclude-module ajoubi._native ^
   --exclude-module numpy --exclude-module tkinter --exclude-module unittest ^
   --exclude-module PySide6.QtQuick --exclude-module PySide6.QtQml ^
   --exclude-module PySide6.QtQmlModels --exclude-module PySide6.QtOpenGL ^

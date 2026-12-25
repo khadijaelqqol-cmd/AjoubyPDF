@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""التحقق من تطابق الإصدار 1.8.0 في الكود والتوثيق والمثبّتات."""
+"""التحقق من تطابق الإصدار 1.8.1 في الكود والتوثيق والمثبّتات."""
 
 import os
 import re
@@ -15,7 +15,7 @@ sys.path.insert(0, root)
 
 from ajoubi import __version__  # noqa: E402
 
-VERSION = "1.8.0"
+VERSION = "1.8.1"
 assert __version__ == VERSION, __version__
 
 
@@ -27,6 +27,7 @@ def read(relative):
 versioned = [
     "README.md",
     "README.en.md",
+    "README_AR.md",
     "CHANGELOG.md",
     "docs/INSTALL.md",
     "docs/INSTALL.en.md",
@@ -44,23 +45,27 @@ for relative in ("installer/installer_win10.iss", "installer/installer_win7.iss"
     assert "VersionInfoProductVersion=%s" % VERSION in text, relative
 
 # لا تبقى إشارات قديمة داخل ملفات المستخدم الحالية (السجل ودليل النشر يستثنيان).
-for relative in ("README.md", "README.en.md", "docs/INSTALL.md",
-                 "docs/INSTALL.en.md"):
+for relative in ("README.md", "README.en.md", "README_AR.md",
+                 "docs/INSTALL.md", "docs/INSTALL.en.md"):
     assert not re.search(r"1\.4\.0", read(relative)), relative
 
-# دليل النشر يجب أن يوضح أن المثبّتات الحالية 1.8.0 وغير موقّعة.
+# دليل النشر يجب أن يوضح أن المثبّتات الحالية 1.8.1 وغير موقّعة.
 release_doc = read("release/README.md")
 assert VERSION in release_doc and "ProductVersion" in release_doc
 assert "غير موقّعة" in release_doc
 assert "1.4.0" not in release_doc
 
-# توضيح حدود التحويل والتوقيع في الواجهة/التوثيق.
-ar = read("README.md")
-en = read("README.en.md")
+# توضيح حدود التحويل والتوقيع في الواجهة/التوثيق، والإنجليزية افتراضية والعربية RTL.
+ar = read("README_AR.md")
+en = read("README.md")
 assert "غير موقّعة" in ar and "ليست توقيعاً رقمياً" in ar
 assert "not code-signed" in en.lower() and "not a verified" in en
 assert "لا يضمن" in ar
 assert "not guaranteed" in en
+assert "[README_AR.md](README_AR.md)" in en
+assert "[English](README.md)" in ar
+assert "English is the default" in en
+assert "الإنجليزية هي اللغة الافتراضية" in ar
 install_ar = read("docs/INSTALL.md")
 install_en = read("docs/INSTALL.en.md")
 for code in ("ara", "fra", "eng"):

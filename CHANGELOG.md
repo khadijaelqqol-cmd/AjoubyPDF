@@ -1,5 +1,27 @@
 # سجل التغييرات / Changelog
 
+## 1.8.1 — 2026-12-24
+
+### العربية
+
+- **اللغة والإعدادات**: الإنجليزية هي الآن اللغة الافتراضية للواجهة ووثائق المشروع العامة، مع بقاء العربية واتجاه RTL وجميع اللغات الـ19، وإمكانية تبديل لغة الواجهة من **تحرير ← الإعدادات…** (`Ctrl+,`) مع تطبيق التغيير وحفظه فوراً، وREADME إنجليزي مرتبط بـ `README_AR.md`.
+- **تسريع Rust اختياري**: وحدة أصلية `ajoubi._native` لتطبيع الأرقام العربية/الفارسية وتحليل نطاقات الصفحات وتوحيد مفاتيح البحث، مع رجوع تلقائي إلى Python عند غياب الوحدة أو تعطيلها، وتكافؤ مُختبَر مع سلوك 1.8.0.
+- **بحث محتوى المكتبة**: بحث داخل نصوص ملفات المكتبة عبر عامل خلفي دائم مع إلغاء فعلي وذاكرة مؤقتة محدودة وإيقاف سريع عند الإغلاق، وبحث مُوحَّد يتجاهل التشكيل وفروق الهمزات.
+- **استقرار المكتبة**: إعادة استخدام صفوف القائمة دون بيانات قديمة، وتحديث آمن عند إعادة التسمية/النقل/الحذف، وتحرير حوارات المكتبة وبوابات القوائم عند الإغلاق (إصلاح تسرّب ذاكرة).
+- **استقرار البحث والتبويبات**: منع تخزين نتائج جزئية عند الإلغاء، وحماية حالة التبويبات أثناء التبديل أو إعادة الدخول، وإبطال صحيح لذاكرة البحث.
+- **موثوقية الواجهة**: ملاءمة النوافذ والحوارات لمساحة الشاشة المتاحة (1280×720) بما في ذلك مقاييس العرض الكسرية في بناء ويندوز 7/8، والإبلاغ عن إنهاء عامل الخلفية غير المتوقع بدل كتمانه.
+- **الاختبارات**: اختبارات تكافؤ Rust/Python واختبارات انحدار للمراحل 3–6 واختبار تبديل اللغة من الإعدادات؛ جميع وحدات الاختبار الـ27 تنجح في الوضع الأصلي ووضع Python الاحتياطي.
+
+### English
+
+- **Language and settings**: English is now the default UI and public-documentation language while Arabic RTL and all 19 languages remain, with an interface language switcher in **Edit → Settings…** (`Ctrl+,`) that applies and saves immediately, plus an English README linked to `README_AR.md`.
+- **Optional Rust acceleration**: native `ajoubi._native` module for Arabic/Persian digit normalization, page-range parsing and search-key normalization, with automatic Python fallback when the module is missing or disabled; parity-tested against 1.8.0 behavior.
+- **Library content search**: searches text inside library PDFs through a persistent background worker with real cancellation, a bounded cache and prompt shutdown; normalized search ignores diacritics and alef variants.
+- **Library stability**: reuses list rows without stale data, handles rename/move/delete refreshes safely, and destroys closed Library dialogs and combo popup frames (fixes a memory leak).
+- **Search and tab stability**: never caches partial hits on cancellation, protects tab state during switches/re-entrant calls, and invalidates cached search results correctly.
+- **UI reliability**: windows and dialogs fit the available screen (1280×720), including fractional display scaling in the Windows 7/8 build, and unexpected background-worker termination is reported instead of swallowed.
+- **Tests**: Rust/Python parity tests, Phase 3–6 regression tests and a Settings language-switch test; all 27 test modules pass in native and Python-fallback modes.
+
 ## 1.8.0 — 2026-12-18
 
 ### العربية
